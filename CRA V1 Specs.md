@@ -204,7 +204,7 @@ During an active CRA session:
 - Tracks must play in the planned order.
 - CRA must detect the end of each track.
 - Playback must advance normally between tracks on the same cassette side.
-- Playback must pause at the planned Side A boundary.
+- Playback must stop at the planned Side A boundary.
 - The next side must not start until the applicable transition procedure is complete.
 - Playback must stop after the planned final track on Side B.
 
@@ -272,6 +272,7 @@ The UI must support the complete V1 workflow:
 
 1. Select an album or playlist.
 2. Select a cassette preset or custom duration.
+3. Review the selected tracks and their planned order.
 4. Confirm the manual-flip workflow.
 5. Run Fast Scan.
 6. Resolve eligible unknown durations.
