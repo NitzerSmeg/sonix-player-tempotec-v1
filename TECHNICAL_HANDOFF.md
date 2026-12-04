@@ -4,7 +4,7 @@
 
 - **Repository:** NitzerSmeg/sonix-player-tempotec-v1
 - **Branch:** `cra-integration`
-- **Baseline inspected:** `5ec420fd2b8b8bea689ddbc0791c375727418856`
+- **Baseline inspected:** `e9a8c5bf49cf67bb783478973fe5d7d90d1a9f7e`
 - **Last updated:** 2026-12-04
 
 ## Verified implementation map at baseline
@@ -52,6 +52,68 @@ GitHub Actions run [47294849054](https://github.com/NitzerSmeg/sonix-player-temp
 - This inspection does not establish crossfade/gapless correctness, full firmware compilation, or physical-device behavior.
 
 **Audit conclusion:** At the inspected controller level, CRA does not replace or clear the active playback queue and does not modify saved manual playlists. It temporarily changes the playing file while preserving the previous current-file/position/status tuple for restoration. The user's acceptance of optional active-queue clearing does not weaken the invariant that saved manual playlists remain unchanged.
+
+## Current audit — crossfade, gapless and transport boundaries
+
+**Audit scope:** source inspection at branch tip `e9a8c5bf49cf67bb783478973fe5d7d90d1a9f7e`. Inspected the approved V1 handoff, active task and agent rules; the playback/audio files named by TASK.md; and the relevant physical-input, Bluetooth, Now Playing, DLNA and SonixLink callers. This is source inspection only, not a runtime or device test.
+
+### Audio settings and persistence
+
+1. **Gapless setting contract.** `main.c` initializes the runtime value from `config_get_int("audio", "gapless", 1)`, so an unset key defaults to enabled and a saved zero remains disabled. `audio_set_gapless()` and `audio_get_gapless()` in `audio.c` only read/write the runtime boolean; they do not persist configuration. `musicsettings_set_gapless_enabled()` is the persistent UI wrapper: it writes `audio.gapless`, calls `config_save()`, then applies the runtime value. CRA must not use that wrapper for temporary behavior.
+
+2. **Fade/crossfade setting contract.** Startup loads `audio.fade` (default false), `audio.fade_mode` (default `AUDIO_FADE_CROSSFADE`) and `audio.fade_seconds` (default 3) in `main.c`. `musicsettings_fade_enabled()` reads the enabled preference; `musicsettings_crossfade_mode()` reads the configured mode; `audio_get_fade_mode()` and `audio_fade_seconds()` expose runtime mode and duration. `audio_crossfade_active()` reports enabled-and-crossfade-mode together, not the enabled bit independently. The Music Settings wrappers persist via `config_set*` and `config_save()`, then call the runtime setters.
+
+3. **Non-persistent runtime path.** `audio_set_fade()`, `audio_set_fade_mode()` and `audio_set_gapless()` only update runtime state in `audio.c`; they do not call configuration persistence. Their Music Settings wrappers do persist. A future CRA implementation can snapshot the enabled preference, mode, duration and gapless runtime value, apply temporary changes through the direct audio APIs only, and restore through those same APIs without changing saved preferences. The current source does not provide a dedicated scoped-settings helper. Do not add a CRA-specific gapless toggle: the V1 handoff explicitly excludes it, and the inspected boundary flow does not need one.
+
+### Crossfade staging and handoff
+
+1. `device_state_sync_crossfade()` in `device_state.c` checks `cra_is_active()` first; while CRA is active it invalidates the staged plan and returns. The function is called by the Now Playing progress poll. `device_state_cra_start()` also calls `device_state_invalidate_crossfade()` before starting the first managed CRA track. Invalidation resets the device-state plan and calls `audio_clear_crossfade_next()`.
+
+2. The audio engine's crossfade mixer (`audio.c`) opens an incoming track only when a staged path exists. Its handoff commit sets `xfade_handoff_pending`, records the handed-off path and changes the audio command/status to the incoming track. Thus ordinary staging is suppressed during CRA, and clearing the staged path prevents a not-yet-opened incoming track from being staged for the CRA session.
+
+3. **Unresolved handoff race.** `audio_clear_crossfade_next()` clears the staged path; it does not clear `xfade_handoff_pending`. `device_state_take_crossfade_handoff()` consumes a pending handoff and commits ordinary queue advancement, metadata and queue persistence, but it has no CRA-active guard. If the playback thread has already committed a crossfade at the instant CRA starts, the later UI consumer can still process that pending handoff. This is a source-derived concurrency risk; it was not reproduced dynamically. The current source therefore does not prove that a crossfade already in progress cannot race CRA start or a side boundary.
+
+4. **Recommendation.** Before claiming the boundary safe, coordinate CRA start with the audio-thread handoff so a pre-existing pending/in-flight handoff is either completed before CRA takes ownership or reliably cancelled/ignored. Add a test for the interleaving; do not rely solely on clearing the staged path or hiding GUI controls.
+
+### Gapless and the Side A boundary
+
+1. `audio.c` holds the PCM after natural EOF when `gapless_enabled` is true (subject to its existing format/output-route and Bluetooth conditions). The playback thread waits up to `GAPLESS_HOLD_MS` (600 ms) for a next track, then releases the held PCM if none arrives. A matching next track can reuse the held PCM; gapless does not independently choose or start a track.
+
+2. `player.c`'s `handle_track_finished()` calls `device_state_cra_track_finished()` before ordinary queue advancement. At the Side A boundary, `device_state_cra_track_finished()` transitions the session to `WAITING_FOR_FLIP`, invalidates crossfade staging and deliberately does not start another track. Therefore the gapless hold has no Side B track to hand over to and expires; Side B remains dependent on `device_state_cra_continue()`. Within a side, CRA's own next-track starts can use the normal audio engine and its existing gapless behavior.
+
+3. This is source-path reasoning, not a hardware measurement. It supports retaining the user's saved gapless preference; it does not prove all audio-thread races or output-device combinations on the TempoTec V1.
+
+### Ordinary transport and remote entry points
+
+1. **Physical buttons and cable remote.** `system/device/system.c` maps the device's physical Prev/Play/Next buttons through the configurable keymap and posts transport actions with `gui_notify_key()`. Defaults are Previous, Play/Pause and Next; users can remap them. Cable/headset media keys and hook-button gestures also post GUI transport keys. A long-held mapped Next/Previous takes a separate scrub path (`device_state_scrub_by()` then `device_state_scrub_commit()`), which ends in `device_state_seek()`.
+
+2. **Common GUI dispatcher and Bluetooth AVRCP/MPRIS.** `gui/shell/gui.c` routes Play/Pause, Next and Previous to `player_key_play_pause()`, `player_key_next()` and `player_key_prev()`. `system/bluetooth/btplayer.c` maps MPRIS Next/Previous/PlayPause/Play/Pause/Stop commands to those same GUI keys. Neither the Bluetooth command mapper nor the common GUI dispatcher checks CRA flip-wait state. Receiver mode forwards those keys to the connected phone instead of local playback when the receiver handles them.
+
+3. **Play/Pause.** `device_state_toggle_play_pause()` explicitly returns stopped without resuming when the session is `CRA_SESSION_WAITING_FOR_FLIP`. This protects the ordinary Play/Pause route at the flip boundary. During other active CRA states it remains an ordinary pause/resume toggle.
+
+4. **Next/Previous.** `device_state_next()` and `device_state_prev()` call `device_state_cra_abort()` whenever CRA is active, then perform ordinary queue navigation. They do not reject commands during `WAITING_FOR_FLIP`. The player Previous handler also seeks to zero rather than calling `device_state_prev()` when the reported position is greater than three seconds. `device_state_seek()` has no CRA wait guard; when audio is stopped it reloads the current metadata file before seeking. At flip wait this can restart the last Side A track. These are confirmed source-level bypasses of the intended indefinite wait, not merely hidden-button concerns.
+
+5. **Now Playing touch paths.** `update_cra_controls()` hides the visible Previous/Next buttons while CRA is active and hides ordinary Play/Pause while waiting, but it is a presentation rule rather than a transport guard. Album Art Max's double-tap sleeve gesture still calls `player_screen_prev()`/`player_screen_next()`; the progress slider remains wired to `device_state_seek()`. Those handlers do not establish a common CRA wait guard.
+
+6. **DLNA.** `gui/wireless/dlna.c` pumps network commands into playback. PLAY calls `device_state_play_list()` (which aborts active CRA); STOP calls `device_state_stop()` (which aborts CRA); SEEK calls the unguarded `device_state_seek()`. PAUSE/RESUME call the ordinary player Play/Pause handler. CRA start rejects playback already owned by DLNA, but that does not guard a DLNA command arriving after CRA has started.
+
+7. **SonixLink.** `gui/wireless/sonixlink.c` applies remote app commands. Next/Previous and Play/Pause use the same player handlers; Stop calls `device_state_stop()`; Seek calls `device_state_seek()`; Play Path and queue-index commands use normal track-selection APIs that abort active CRA. These remote commands are not covered by the Now Playing button visibility changes.
+
+### Findings and safe recommendation
+
+- The natural Side A completion interception and the gapless hold timeout are consistent with a hard stop at the boundary when no other command intervenes.
+- The dedicated Continue control is not currently the only way out of flip wait. Ordinary Next/Previous, the Previous-to-seek path, scrub/slider seek, DLNA, SonixLink and other track-selection/stop commands can alter or terminate CRA ownership. Some are intentional abort/selection semantics, but they must not be mistaken for a protected flip wait.
+- Keep an explicit abort action distinct from ordinary transport. During `WAITING_FOR_FLIP`, guard ordinary Play/Pause, Next, Previous and seek/scrub at a shared playback-control boundary, and cover the AAM gesture and remote command paths. If a command is intended to abort CRA, make that explicit rather than allowing an ordinary skip to do so as a side effect.
+- Resolve the pending crossfade-handoff race before asserting crossfade cannot cross a CRA boundary.
+- Preserve gapless as configured; the existing no-next-track hold timeout is sufficient in the inspected normal EOF path. If a future design nevertheless needs a temporary runtime override, use `audio_set_gapless()` and restore the captured value; never use the persistent Music Settings wrapper.
+- For temporary fade/crossfade handling, use the direct audio runtime setters and restore the captured enabled state, mode and duration on both completion and abort. Avoid the persistent Music Settings wrappers during CRA.
+
+### Verification limits
+
+- No source files or legacy CRA reference documents were changed for this task.
+- No host tests, target firmware build, emulator run or physical-device test was run as part of this inspection.
+- The pending crossfade-handoff interleaving and the behavior of all these routes on the physical TempoTec V1 remain unverified.
+- The audit does not establish compatibility with excluded remote-streaming sources or the separate audio-input recorder; neither was modified.
 
 ## Known validation limits
 
