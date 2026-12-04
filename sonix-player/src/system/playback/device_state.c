@@ -41,6 +41,8 @@
 static song_metadata_t current_metadata;
 static char current_metadata_file[512] = {0};
 
+static bool cra_is_active(void);
+
 // CRA owns a private ordered sequence while the ordinary playlist remains
 // untouched. The snapshot is only the loaded track context; queue contents,
 // order and playback mode are never replaced by CRA.
@@ -244,7 +246,7 @@ static bool remember_worth_saving(const device_state_t *state) {
 	}
 
 void device_state_remember_note(void) {
-	if (!remember_enabled()) {
+	if (cra_is_active() || !remember_enabled()) {
 		return;
 	}
 	device_state_t state;
@@ -1168,6 +1170,9 @@ void device_state_restore_list(const char *const *list, int count, int start_ind
 // load_and_play() because only a book has a position to come back to, and the
 // difference should be visible at the call site.
 void device_state_play_file_at(const char *filepath, double position) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	// Same reason as load_and_play: this changes the track too.
 	scrub_cancel();
 
@@ -1201,6 +1206,9 @@ void device_state_play_file_at(const char *filepath, double position) {
 }
 
 void device_state_play_file(const char *filepath) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	// The queue is built from the selected file's directory, so playback can
 	// continue past this track.
 	char folder[512];
@@ -1222,6 +1230,9 @@ void device_state_play_file(const char *filepath) {
 // Starts playback from an explicit list of paths: the queue becomes exactly
 // that list, so next/prev walk it. What the library index pages call.
 bool device_state_play_index(library_index_t *ix, int start_index) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	if (!playlist_load_index(ix, start_index)) {
 		return false;
 	}
@@ -1235,6 +1246,9 @@ bool device_state_play_index(library_index_t *ix, int start_index) {
 }
 
 void device_state_play_list(const char *const *list, int count, int start_index) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	if (!list || count <= 0) {
 		return;
 	}
@@ -1251,6 +1265,9 @@ void device_state_play_list(const char *const *list, int count, int start_index)
 void device_state_play_list_ordered(const char *const *list, int count, int start_index) { device_state_play_list_ordered_at(list, count, start_index, -1.0); }
 
 void device_state_play_list_ordered_at(const char *const *list, int count, int start_index, double position) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	if (!list || count <= 0) {
 		return;
 	}
@@ -1264,6 +1281,9 @@ void device_state_play_list_ordered_at(const char *const *list, int count, int s
 
 // Jumps to a specific entry of the current queue: the queue page's tap.
 bool device_state_play_queue_index(int index) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	if (!playlist_set_current(index)) {
 		return false;
 	}
@@ -1554,6 +1574,9 @@ static bool chain_beside(bool forward) {
 }
 
 bool device_state_advance_auto(char *out_path, size_t out_size) {
+	if (cra_is_active()) {
+		return false; // CRA consumes natural completion through its own sequence.
+	}
 	if (radio_is_active()) {
 		return false; // a stream never finishes, so there is nothing to advance to
 	}
@@ -1656,6 +1679,9 @@ static void playlist_resync_to_current(void) {
 }
 
 bool device_state_next(char *out_path, size_t out_size) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	char path[512];
 	playlist_resync_to_current();
 
@@ -1684,6 +1710,9 @@ bool device_state_next(char *out_path, size_t out_size) {
 }
 
 bool device_state_prev(char *out_path, size_t out_size) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	char path[512];
 	playlist_resync_to_current();
 
@@ -1998,6 +2027,10 @@ static bool peek_chained_folder(const char *file, char *folder_out, size_t folde
 }
 
 void device_state_sync_crossfade(void) {
+	if (cra_is_active()) {
+		device_state_invalidate_crossfade();
+		return;
+	}
 	if (!audio_crossfade_active() || radio_is_active() || dlna_owns_playback() || audiobook_is_playing() ||
 		audio_get_status() != AUDIO_STATUS_PLAYING || !current_metadata_file[0]) {
 		if (xfade_plan.active) {
@@ -2217,6 +2250,10 @@ bool device_state_take_crossfade_handoff(void) {
 bool device_state_take_completion(void) { return audio_take_completion(); }
 
 audio_status_t device_state_toggle_play_pause(void) {
+	if (device_state_cra_state() == CRA_SESSION_WAITING_FOR_FLIP) {
+		// The dedicated Continue command is the only way across the side boundary.
+		return AUDIO_STATUS_STOPPED;
+	}
 	// A live stream cannot be paused: there is no position to come back to,
 	// and starting again means reconnecting. Whoever pressed play/pause --
 	// the player's button, the control centre, the physical key -- means
@@ -2386,7 +2423,14 @@ void device_state_seek(double seconds) {
 	audio_seek(seconds);
 }
 
-void device_state_stop(void) { audio_stop(); }
+void device_state_stop(void) {
+	if (cra_is_active()) {
+		cra_session_abort(&cra_session);
+		memset(&cra_previous_playback, 0, sizeof(cra_previous_playback));
+		device_state_invalidate_crossfade();
+	}
+	audio_stop();
+}
 
 void device_state_set_volume(long volume) { set_volume(volume); }
 
