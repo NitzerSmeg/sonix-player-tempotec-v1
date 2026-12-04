@@ -4,6 +4,7 @@
 #include "src/system/audio/audio.h"
 #include "src/system/library/library.h"
 #include "src/system/library/metadata.h"
+#include "src/system/playback/cra_session.h"
 
 // Full snapshot of everything the UI cares about: what is playing, how far into
 // it playback has got, the loaded track's metadata, battery, and volume. Each
@@ -56,6 +57,15 @@ void device_state_play_file_at(const char *filepath, double position);
 // persisting the user's playlist queue. Intended for CRA's private track order.
 void device_state_play_managed_file_at(const char *filepath, double position);
 void device_state_play_managed_file_paused_at(const char *filepath, double position);
+
+// Cassette Recording Assistant playback control. The CRA session uses its
+// own ordered paths and leaves the ordinary playlist queue intact.
+bool device_state_cra_start(const char *const *paths, size_t track_count, size_t side_a_count);
+bool device_state_cra_continue(void);
+bool device_state_cra_track_finished(void);
+void device_state_cra_abort(void);
+bool device_state_cra_active(void);
+cra_session_state_t device_state_cra_state(void);
 void device_state_restore_file(const char *filepath, double position); // paused, at position
 
 // Writes the queue down now, because something other than a track change moved
