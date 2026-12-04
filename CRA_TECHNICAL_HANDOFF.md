@@ -948,13 +948,13 @@ Test on the actual TempoTec V1 before treating the implementation as complete.
 | Crossfade implementation investigated | Partial |
 | Existing gapless boundary behavior | To verify |
 | Streaming path detection investigated | Partial |
-| Pause/resume implementation | Not yet inspected |
+| Pause/resume implementation | Inspected: `audio_pause()` immediately reports PAUSED; natural EOF reports STOPPED |
 | CRA source files | Allocation header/source added |
-| CRA allocation code | Implemented; tests added, execution pending |
+| CRA allocation code | Implemented; host compile and unit tests passed |
 | CRA Fast Scan | Not implemented |
 | CRA session manager | Not implemented |
 | CRA UI | Not implemented |
-| CRA allocation tests | Added; execution pending |
+| CRA allocation tests | Added and passed with GCC `-Wall -Wextra -Werror` |
 | CRA firmware build | Not run |
 
 ---
@@ -1006,18 +1006,13 @@ Start by confirming the user is still working in:
 
 Do not ask the user to reclone the repository or recreate the backup.
 
-The immediate next action is to inspect the pause/resume implementations identified in Section 8.
+The immediate next action is to design the CRA session lifecycle and the queue-preserving playback entry point. The allocation module is already in place and its host unit tests pass.
 
 Continue with one action at a time, using single-line PowerShell commands.
 
-The user has already been shown proposed contents for:
+The CRA V1 specification, technical handoff, and implementation checklist have been updated on `cra-integration` to reflect the user's revised manual-flip scope. The revised scope takes precedence over older requirements.
 
-- `CRA_V1_SPEC.md`
-- `CRA_V1_CHECKLIST.md`
-
-Neither document should be treated as approved or committed until the user explicitly confirms.
-
-**Do not begin a large code implementation before the remaining playback-boundary, queue-restoration, and temporary-settings decisions are resolved.**
+Continue with small, independently testable implementation steps. Do not integrate CRA playback into the player until the queue-preservation and side-boundary controls are designed and verified.
 
 ---
 
