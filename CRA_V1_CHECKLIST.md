@@ -1,317 +1,263 @@
-# CRA_V1_CHECKLIST.md
+# CRA V1 Implementation Checklist
 
-# Cassette Recording Assistant — V1 Implementation Checklist
+**Project:** Cassette Recording Assistant (CRA)  
+**Target:** TempoTec Variations V1  
+**Repository:** NitzerSmeg/sonix-player-tempotec-v1  
+**Branch:** `cra-integration`  
+**Display:** 240 × 320 LVGL
 
-**Target device:** TempoTec Variations V1  
-**Base project:** Sonix Player for TempoTec V1  
-**Display:** 240 × 320 LVGL  
-**Development branch:** `cra-integration`  
-**Status:** Proposed implementation checklist
+> **Scope authority:** `CRA_TECHNICAL_HANDOFF_V1.md` is the authoritative V1 requirements and architecture document. This checklist tracks implementation and verification; it does not add or change product scope. If an item here conflicts with the handoff, the handoff wins.
+>
+> **Status convention:** `[ ]` not verified complete; `[x]` previously reported implemented or tested, but still subject to revalidation at the current branch tip; `[~]` partially implemented or requires audit. Do not promote an item to `[x]` without evidence recorded in the verification log.
 
 ---
 
-## 1. Project preparation
+## 1. Repository and project baseline — Gate 0
 
-- [ ] Confirm the working repository is the user's fork.
-- [ ] Confirm all CRA development takes place on `cra-integration`.
-- [ ] Preserve an untouched backup of the original working repository.
-- [ ] Review the current project structure before adding files.
-- [ ] Identify existing playback, playlist, audio, and LVGL interfaces.
-- [ ] Avoid replacing existing recorder or audio-input functionality.
-- [ ] Keep CRA code isolated in appropriately named files and modules.
-- [ ] Document any changes to existing Sonix Player files.
+- [ ] Confirm repository is `NitzerSmeg/sonix-player-tempotec-v1`.
+- [ ] Confirm work is on `cra-integration`.
+- [ ] Record branch-tip commit SHA before substantive changes.
+- [ ] Read this checklist and `CRA_TECHNICAL_HANDOFF_V1.md`.
+- [ ] Inspect the current CRA source, tests and workflow files at the branch tip.
+- [ ] Identify all CRA-related modifications to existing Sonix Player files.
+- [ ] Preserve the existing audio-input recorder; do not repurpose `taperecorder.c/.h`.
+- [ ] Record verified facts separately from assumptions and historical notes.
 
-## 2. Core CRA module
+## 2. V1 workflow and source requirements — Gate 1 / Gate 3
 
-- [x] Create a dedicated CRA module.
-- [x] Define a clear CRA session state (IDLE, PLAYING_SIDE_A, WAITING_FOR_FLIP, PLAYING_SIDE_B, COMPLETE).
-- [ ] Define cassette configuration and capacity data.
-- [ ] Define track-list and track-duration data structures.
-- [x] Define side allocation results.
-- [x] Define the manual Side A flip-wait state.
-- [ ] Define scan results and error reporting.
-- [x] Define start, dedicated Continue, abort, and natural track-completion transitions in the independent session state machine.
-- [ ] Integrate pause/resume operations with the player.
-- [x] Keep the CRA session state machine independent of normal playback when inactive.
+- [ ] User can choose a library album.
+- [ ] User can choose a saved playlist.
+- [ ] Album tracks load in the album's existing order.
+- [ ] Playlist tracks load in saved playlist order.
+- [ ] Source album/playlist is not modified.
+- [ ] No separate multi-select track-picking workflow is introduced.
+- [ ] Every source track is accounted for; no track is silently omitted.
+- [ ] Ordinary local library tracks are eligible, including permanent downloaded files represented as ordinary local tracks.
+- [ ] Remote streams and temporary streaming-cache tracks are excluded with a clear reason.
+- [ ] Special media/cache ownership is classified accurately; do not reject a local download solely because of its service origin.
+- [ ] If any source track blocks preparation, show which track and why.
 
-## 3. Supported source material
+## 3. Cassette capacity — Gate 2 / Gate 3
 
-- [ ] Support albums.
-- [ ] Support playlists.
-- [ ] Preserve the source order.
-- [ ] Do not modify the original album or playlist.
-- [ ] Accept exact track durations.
-- [ ] Accept estimated track durations.
-- [ ] Allow manual duration entry when a duration is unknown.
-- [ ] Reject missing files.
-- [ ] Reject unsupported formats.
-- [ ] Reject inaccessible paths and failed file opens.
-- [ ] Do not reject permanent local downloads solely because they originated from a streaming service.
-- [ ] Exclude temporary streaming-cache files and remote streams from V1.
-- [ ] Never silently omit a track.
+- [ ] C46: 46 minutes total, 23 minutes per side.
+- [ ] C60: 60 minutes total, 30 minutes per side.
+- [ ] C90: 90 minutes total, 45 minutes per side.
+- [ ] C100: 100 minutes total, 50 minutes per side.
+- [ ] C110: 110 minutes total, 55 minutes per side.
+- [ ] C120: 120 minutes total, 60 minutes per side.
+- [ ] Custom total cassette duration is supported.
+- [ ] Custom side capacity is exactly half the entered total duration.
+- [ ] Units and validation limits are clear in the UI.
+- [ ] Track durations are normalized upward to whole seconds for capacity calculations.
+- [ ] Tests cover each preset, custom values, invalid values and rounding boundaries.
 
-## 4. Cassette configuration
+## 4. Fast Scan — Gate 2 / Gate 3
 
-- [ ] Provide C46 preset — 23 minutes per side.
-- [ ] Provide C60 preset — 30 minutes per side.
-- [ ] Provide C90 preset — 45 minutes per side.
-- [ ] Provide C100 preset — 50 minutes per side.
-- [ ] Provide C110 preset — 55 minutes per side.
-- [ ] Provide C120 preset — 60 minutes per side.
-- [ ] Provide custom total cassette duration.
-- [ ] Calculate custom side capacity as half the total duration.
-- [ ] Display the selected cassette type and side capacity.
-- [ ] Use whole-second duration calculations, rounding track durations up.
+- [ ] Define scan result classes: pass, warning/estimated, and blocking error.
+- [ ] Document each probe, its source API/evidence and whether it is safe without starting normal playback.
+- [ ] Check track existence and basic file accessibility.
+- [ ] Check whether the existing playback stack can open the format, to the extent safely testable.
+- [ ] Detect failed file opens.
+- [ ] Obtain duration and classify it as exact, estimated or unknown.
+- [ ] Report track-level findings and actionable blocking reasons.
+- [ ] Permit manual duration entry only for otherwise eligible tracks with unknown duration.
+- [ ] Manual duration entry cannot override missing files, unsupported formats, inaccessible paths or failed opens.
+- [ ] Estimated durations remain identified as estimates in results/review.
+- [ ] Fast Scan is described as a practical preflight, not exhaustive integrity verification.
+- [ ] Deep Verification is not implemented or invoked in V1.
+- [ ] Scan never silently skips a track.
 
-## 5. Track allocation
+## 5. Automatic side allocation — Gate 2
 
-- [x] Preserve the original track order.
-- [x] Never split a track between cassette sides.
-- [x] Find a contiguous split between tracks.
-- [x] Require both sides to fit within their respective capacities.
-- [x] Select the valid split with the smallest difference between side durations.
+- [x] Preserve source track order.
+- [x] Never split a track.
+- [x] Only consider contiguous split points (Side A prefix, Side B suffix).
+- [x] Require both sides to fit their per-side capacities.
+- [x] Select the valid split with the smallest absolute difference between side durations.
 - [x] Report when no valid split exists.
-- [ ] Display the tracks assigned to Side A.
-- [ ] Display the tracks assigned to Side B.
-- [ ] Display each side's planned duration.
-- [ ] Display remaining capacity on each side.
-- [ ] Ensure the allocation includes every source track exactly once.
+- [ ] Revalidate the existing allocator and its tests against the current handoff.
+- [ ] Confirm tie-breaking behavior is deterministic and documented.
+- [ ] Confirm every source track appears exactly once in the result.
+- [ ] Return the Side A and Side B track lists.
+- [ ] Return planned duration and remaining capacity for each side.
+- [ ] Carry estimated-duration warnings into the review result.
+- [ ] Test empty/one-track inputs and all boundary conditions supported by the API.
 
-## 6. Fast Scan
+## 6. Preparation and review experience — Gate 3 / Gate 5
 
-- [ ] Implement V1 Fast Scan.
-- [ ] Check for missing files.
-- [ ] Check for unsupported formats.
-- [ ] Check for inaccessible paths.
-- [ ] Check for failed file opens.
-- [ ] Identify unknown or unavailable durations.
-- [ ] Identify estimated durations.
-- [ ] Perform inexpensive checks that are practical on the device.
-- [ ] Present scan findings clearly.
-- [ ] Permit manual duration entry only for eligible unknown-duration tracks.
-- [ ] Do not allow manual duration entry to override actual file errors.
-- [ ] Do not describe Fast Scan as a complete file-integrity test.
-- [ ] Do not invoke Deep Verification in V1.
-- [ ] Do not silently skip failed tracks.
+- [ ] Provide a discoverable CRA entry point.
+- [ ] Present album and playlist source selection.
+- [ ] Present cassette preset and custom-duration selection.
+- [ ] Run Fast Scan before allocation is accepted.
+- [ ] Present scan findings, including blocking errors and estimated durations.
+- [ ] Provide eligible unknown-duration manual corrections.
+- [ ] Present the complete Side A and Side B allocations.
+- [ ] Present each side's planned duration and remaining capacity.
+- [ ] Make it possible to review the result before playback begins.
+- [ ] Starting playback requires an explicit user action after review.
+- [ ] Layout is usable on the 240 × 320 display; long track lists and warnings remain navigable.
+- [ ] Do not ask the user to choose the last Side A track manually; allocation is automatic.
 
-## 7. Side transition
-
-- [ ] Use manual cassette flipping only in V1.
-- [ ] Stop after the final Side A track completes.
-- [x] Display a persistent translated Side A completion / flip prompt.
-- [ ] Wait indefinitely for the user to physically flip the cassette.
-- [x] Require a separate dedicated Continue button to start Side B.
-- [x] Start at the first Side B track after Continue in the session controller.
-- [x] Ensure normal Play/Pause cannot bypass the flip prompt.
-- [ ] Do not implement automatic reverse, countdowns, timed allowances, or automatic resume.
-
-## 9. Playback integration
+## 7. Playback integration and side boundaries — Gate 4
 
 - [ ] Use the existing Sonix Player playback engine.
-- [ ] Use existing playback controls wherever practical.
-- [ ] Do not create a separate audio playback engine.
-- [ ] Ensure CRA playback follows the planned track order.
-- [x] Intercept normal track completion while a CRA session is active.
-- [x] Prevent automatic advancement beyond the Side A boundary.
-- [x] Prevent automatic advancement beyond the Side B boundary.
-- [x] Stop CRA's sequence after the final planned track and restore the previous playback context.
-- [x] Prevent normal queue auto-advance, on-screen skip controls and crossfade staging from bypassing CRA.
-- [ ] Handle playback errors during an active session.
-- [ ] Ensure normal playback resumes working after CRA ends.
+- [ ] Play Side A in allocated order.
+- [x] Existing CRA controller/session logic includes a manual flip-wait state (revalidate at branch tip).
+- [x] Dedicated Continue action exists in the reported Now Playing integration (revalidate at branch tip).
+- [x] Normal Play/Pause is guarded from bypassing the flip prompt in the reported integration (revalidate at branch tip).
+- [ ] At the end of the final Side A track, prevent ordinary queue advancement and stop playback at the boundary.
+- [ ] Show a clear persistent prompt such as **SIDE A COMPLETE — FLIP TAPE**.
+- [ ] Wait indefinitely; no countdown or timed allowance.
+- [ ] Only the dedicated Continue action starts Side B.
+- [ ] Continue starts the first Side B track exactly once.
+- [ ] Side B plays in allocated order.
+- [ ] Stop after the final Side B track and complete the session.
+- [ ] Preserve necessary special playback completion handling (for example podcast/DLNA paths) without bypassing CRA boundaries.
+- [ ] Handle track-open/playback failure during CRA safely and visibly.
+- [ ] Verify normal non-CRA playback after CRA completes or aborts.
 
-## 10. Queue and playback-state preservation
+## 8. Queue, playback context and cleanup — Gate 4
 
-- [x] Add managed playback entry points and use them for CRA tracks without replacing or persisting the playlist queue.
+- [x] Managed CRA playback entry points were reported as added to avoid replacing/persisting the user's playlist queue (revalidate actual call paths).
+- [x] Capture of previous track, position and playback status was reported (revalidate completeness).
+- [x] Restoration of previous track/position was reported (revalidate all exit paths).
+- [ ] Snapshot and restore queue type and source information, not just a flattened path list.
+- [ ] Preserve library-backed queue specifications/query data.
+- [ ] Preserve appended tracks and their queue slots/positions.
+- [ ] Determine which special/streaming queue types can be safely snapshotted.
+- [ ] Reject CRA start with a clear explanation when the current context cannot safely be restored.
+- [ ] Inspect every CRA start/track-transition/continue/abort/complete call for queue mutation and persistence side effects.
+- [ ] Verify temporary CRA playback does not overwrite saved queue or playback mode.
+- [ ] Use one common cleanup path for normal completion and abort.
+- [ ] Cleanup restores the original context where supported and leaves no CRA state active.
+- [ ] Document any technically unsupported restoration context and verify it is rejected before CRA starts.
 
-- [x] Capture the original current track, position and playback status before starting CRA.
-- [x] Keep the original playlist queue and ordering untouched by CRA managed playback.
-- [x] Restore the previous track on CRA completion or abort when one was loaded.
-- [x] Restore the previous position when the previous track was playing or paused.
-- [x] Leave the user's playback mode and saved playlist configuration untouched.
-- [ ] Preserve queue type and source information where possible.
-- [ ] Preserve library-backed queue specifications rather than flattening them into a list of paths.
-- [ ] Account for appended tracks and their queue positions.
-- [ ] Determine which streaming and special queue types can be safely restored.
-- [ ] Reject unsupported starting contexts safely rather than risking queue loss.
-- [ ] Restore the original playback context when CRA ends or is aborted, where technically supported.
-- [ ] Verify that CRA does not overwrite the user's saved playback mode.
-
-**Implementation caution:** Existing queue persistence is not the same as temporary session restoration. The CRA implementation must explicitly manage the original playback context.
-
-## 11. Crossfade and gapless handling
+## 9. Crossfade and gapless safeguards — Gate 4
 
 ### Crossfade
 
-- [x] Prevent crossfade staging during an active CRA session.
-- [x] Invalidate any pending crossfade plan when CRA starts.
-- [ ] Preserve the user's original crossfade enabled state.
-- [ ] Preserve the user's crossfade mode.
-- [ ] Preserve the user's crossfade duration.
-- [ ] Do not write temporary CRA settings into persistent user configuration.
-- [ ] Restore normal crossfade behaviour when CRA ends or is aborted.
+- [x] Prevent crossfade staging during an active CRA session (reported; revalidate).
+- [x] Invalidate any pending crossfade plan when CRA starts (reported; revalidate).
+- [ ] Determine and preserve the original crossfade enabled state.
+- [ ] Preserve crossfade mode and duration.
+- [ ] Suppress crossfade for the full CRA session and across the side boundary.
+- [ ] Apply temporary runtime overrides without writing persistent user configuration.
+- [ ] Restore the original runtime crossfade state on completion and abort.
 
 ### Gapless
 
-- [ ] Prevent gapless playback from bypassing CRA side boundaries.
-- [ ] Verify that a track cannot automatically begin beyond a cassette-side boundary.
+- [ ] Inspect gapless implementation and the effect of changing it during active playback.
+- [ ] Ensure gapless cannot start a track beyond the current cassette-side boundary.
+- [ ] Do not change the user's saved gapless preference.
+- [ ] Do not add a CRA-specific gapless toggle or mode.
+- [ ] Test both sides with gapless enabled in the user's normal settings.
 
-## 12. Session interruption
+## 10. Abort and completion — Gate 4
 
-- [ ] Detect unexpected playback interruption.
-- [ ] Suspend the CRA schedule when playback is interrupted.
-- [ ] Display an interruption message.
-- [ ] Offer Continue.
-- [ ] Offer Abort.
-- [ ] Do not silently advance the schedule while playback is interrupted.
-- [ ] Ensure Continue resumes from a valid and predictable state.
-- [ ] Ensure Abort restores normal playback settings and context where supported.
+- [ ] User can abort CRA from supported active states.
+- [ ] Abort stops CRA-owned playback and releases CRA resources.
+- [ ] Abort restores the original playback context where supported.
+- [ ] Abort restores temporary crossfade/runtime settings.
+- [ ] Normal Side B completion stops CRA and runs the same cleanup path.
+- [ ] Completion and abort do not alter saved playback preferences.
+- [ ] Verify normal player operation after both completion and abort.
 
-## 13. User interface
-
-- [ ] Design for the 240 × 320 LVGL display.
-- [ ] Provide an entry point for Cassette Recording Assistant.
-- [ ] Provide album and playlist selection.
-- [ ] Provide cassette preset selection.
-- [ ] Provide custom cassette duration entry.
-- [ ] Provide scan results.
-- [ ] Provide manual duration correction for eligible tracks.
-- [ ] Provide a clear Side A / Side B allocation view.
-- [ ] Display planned side durations and remaining capacity.
-- [ ] Provide a session confirmation screen.
-- [ ] Display current track and side during recording.
-- [ ] Display progress through the current side.
-- [ ] Display a clear manual flip prompt.
-- [ ] Provide a dedicated Continue control for the Side A flip prompt.
-- [ ] Provide Continue and Abort controls for interruption recovery when appropriate.
-- [ ] Provide clear completion and error messages.
-- [ ] Keep controls readable and usable on the small screen.
-
-## 14. Session completion and abort
-
-- [ ] Detect successful completion of Side B.
-- [ ] Stop CRA playback at the end of the session.
-- [ ] Display a completion message.
-- [ ] Remove temporary CRA playback restrictions.
-- [ ] Restore crossfade settings.
-- [ ] Restore the original playback context where supported.
-- [ ] Ensure no CRA state remains active after completion.
-- [ ] Apply the same cleanup requirements when the user aborts.
-- [ ] Apply cleanup safely after an unexpected playback error.
-
-## 15. Testing
+## 11. Host and integration testing — Gate 2 / Gate 4 / Gate 6
 
 ### Allocation tests
 
-- [x] Allocation and session host tests pass in GitHub Actions.
-- [ ] Verify full device_state/player firmware build and device behavior.
-
-- [ ] Test each standard cassette preset.
+- [x] Host allocation/session tests have previously passed in GitHub Actions (revalidate against current branch tip).
+- [ ] Test each cassette preset.
 - [ ] Test custom cassette durations.
-- [ ] Test a playlist that fits entirely on Side A.
-- [ ] Test a playlist that requires both sides.
-- [ ] Test a playlist with an exact-capacity side.
-- [ ] Test a playlist with no valid contiguous split.
-- [ ] Test tracks longer than one side's capacity.
-- [ ] Test estimated durations.
-- [ ] Test unknown durations with manual correction.
-- [ ] Test rounding up to whole seconds.
-- [ ] Verify every track is allocated exactly once.
+- [ ] Test a source that fits on Side A.
+- [ ] Test a source requiring both sides.
+- [ ] Test exact-capacity boundaries.
+- [ ] Test no valid contiguous split.
+- [ ] Test a track longer than one side's capacity.
+- [ ] Test exact and estimated durations.
+- [ ] Test unknown duration and eligible manual correction.
+- [ ] Test rounding upward to whole seconds.
+- [ ] Test deterministic tie-breaking.
+- [ ] Verify each track is allocated exactly once and order is preserved.
 
-### Scan tests
+### Fast Scan tests
 
-- [ ] Test valid local tracks.
-- [ ] Test missing files.
-- [ ] Test unsupported formats.
-- [ ] Test inaccessible files.
-- [ ] Test failed opens.
-- [ ] Test unknown durations.
-- [ ] Verify manual duration entry cannot override actual file errors.
-- [ ] Verify Fast Scan does not claim full integrity verification.
+- [ ] Valid local track.
+- [ ] Missing file.
+- [ ] Unsupported format.
+- [ ] Inaccessible path.
+- [ ] Failed file open.
+- [ ] Exact, estimated and unknown duration.
+- [ ] Manual duration permitted only for otherwise eligible unknown-duration tracks.
+- [ ] Permanent local download is not rejected solely due to service origin.
+- [ ] Temporary cache and remote stream are rejected.
+- [ ] No silent omission and no claim of exhaustive verification.
 
-### Playback tests
+### Playback and restoration tests
 
-- [ ] Test normal playback through Side A.
-- [ ] Test the Side A boundary.
-- [ ] Test manual flip and Continue.
-- [ ] Test the Side B boundary.
-- [ ] Test final session completion.
-- [ ] Test unexpected playback interruption.
-- [ ] Test Continue after interruption.
-- [ ] Test Abort during Side A.
-- [ ] Test Abort during the side transition.
-- [ ] Test Abort during Side B.
-- [ ] Verify existing gapless behavior cannot bypass a side boundary.
-- [ ] Verify crossfade cannot overlap a boundary.
+- [ ] Side A track order and normal intra-side progression.
+- [ ] Side A boundary with crossfade disabled and enabled in user settings.
+- [ ] Side A boundary with gapless disabled and enabled in user settings.
+- [ ] Flip prompt persists indefinitely until dedicated Continue.
+- [ ] Play/Pause cannot bypass the flip prompt.
+- [ ] Continue starts the first Side B track exactly once.
+- [ ] Side B track order and final completion.
+- [ ] Abort during Side A, flip-wait and Side B.
+- [ ] Playback failure during a CRA session.
+- [ ] Restore ordinary custom queue, current item, position and play/pause state.
+- [ ] Restore library-backed queue specification and appended tracks, or reject unsupported context before start.
+- [ ] Crossfade state/mode/duration restored without persistent preference changes.
+- [ ] Saved gapless preference remains unchanged.
+- [ ] Ordinary playback works after completion and abort.
 
-### Restoration tests
+## 12. Device verification and release — Gate 6
 
-- [ ] Test restoration of a normal custom queue.
-- [ ] Test restoration of a library-backed queue.
-- [ ] Test restoration of a queue with appended tracks.
-- [ ] Test restoration of current track and position.
-- [ ] Test restoration of playback mode.
-- [ ] Test crossfade preference restoration.
-- [ ] Test normal playback after CRA completion.
-- [ ] Test normal playback after CRA abort.
-- [ ] Document unsupported queue types and expected behaviour.
-
-### Device tests
-
-- [ ] Build successfully for TempoTec Variations V1.
-- [ ] Install and launch on the device.
-- [ ] Verify the interface at 240 × 320.
-- [ ] Verify playback stability.
-- [ ] Verify Side A and Side B transitions.
-- [ ] Verify manual flip workflow.
-- [ ] Verify no unexpected track overlap.
-- [ ] Verify no unintended track omissions.
-- [ ] Verify cleanup after completion and abort.
-- [ ] Verify existing Sonix Player functionality remains intact.
-
-## 16. V1 exclusions
-
-The following are deliberately deferred:
-
-- [ ] Deep Verification.
-- [ ] Full file-integrity verification.
-- [ ] Background validation.
-- [ ] Validation caching.
-- [ ] Automatic track reordering.
-- [ ] Track splitting.
-- [ ] Crossfade during CRA.
-- [ ] Streaming-only and remote playback sources.
-- [ ] A separate playback engine.
-- [ ] Direct recorder hardware control.
-- [ ] Physical tape-position detection.
-- [ ] Automatic reverse, countdowns, timed transition allowances, and automatic resume are excluded from V1.
-
-These are not V1 acceptance requirements.
-
-## 17. Release readiness
-
-- [ ] All V1 acceptance requirements are implemented.
-- [x] Allocation and session host tests pass in GitHub Actions.
-- [ ] All critical playback-boundary tests pass.
-- [ ] Queue and playback restoration limitations are documented.
-- [ ] No known issue can silently omit a track.
-- [ ] No known issue can bypass a cassette-side boundary.
-- [ ] Crossfade is restored correctly; the saved gapless preference is left unchanged.
-- [ ] The firmware builds successfully.
-- [ ] The plugin is tested on the actual TempoTec V1.
-- [ ] Build and installation instructions are documented.
-- [ ] The V1 implementation is committed to the development branch.
-- [ ] A tested release package is produced.
+- [ ] Host tests and translation-key checks pass on the current commit.
+- [ ] Target TempoTec V1 firmware build succeeds.
+- [ ] Build artifact is validated and recorded.
+- [ ] Install and launch on physical TempoTec V1.
+- [ ] Verify the complete preparation workflow on device.
+- [ ] Verify 240 × 320 layout, navigation and long-list behavior.
+- [ ] Verify Side A stop, indefinite flip prompt, dedicated Continue and Side B completion.
+- [ ] Verify no overlap, unintended advancement or omitted tracks.
+- [ ] Verify cleanup and restoration after completion and abort.
+- [ ] Verify existing Sonix Player playback and audio-input recorder remain functional.
+- [ ] Record commit SHA, workflow run IDs, artifacts and exact test limitations.
+- [ ] Update the technical handoff with verified status, defects and the next task.
 
 ---
 
-## 18. Outstanding technical decisions
+## 13. Explicit V1 exclusions — do not implement
 
-These items must be resolved during implementation rather than assumed:
+- Deep Verification or exhaustive media-integrity testing.
+- Automatic reverse or reverse detection/control.
+- Timed reverse allowance, countdowns or automatic Side B start/resume.
+- Tape-end allowance.
+- Interruption-recovery suspension workflow with Continue/Abort.
+- CRA-specific gapless toggle or gapless mode.
+- Manual multi-select track picking.
+- Track splitting or automatic track reordering.
+- Separate playback engine or direct recorder hardware control.
+- Physical tape-position detection.
 
-1. **Queue restoration:** Determine which existing queue types can be snapshotted and restored safely, especially library-backed and streaming queues.
-3. **Playback boundary control:** Confirm the safest way to pause at a track completion without allowing gapless or crossfade behaviour to start the next track.
-4. **Temporary playback settings:** Implement temporary CRA overrides without changing persistent user preferences.
+These exclusions are intentional. A proposed scope change must identify the affected requirement, reason, impact and alternative, and receive explicit user approval before the handoff or implementation is changed.
 
----
+## 14. Verification log
 
-**V1 completion rule:** CRA V1 is ready only when it can scan, allocate, and play a supported album or playlist across cassette sides without splitting or silently omitting tracks, while respecting the manual cassette-flip workflow and restoring normal player behaviour afterwards.
+Append an entry for each meaningful verification milestone. Do not record a feature as complete based only on the existence of a source file or API.
+
+| Date | Commit SHA | Workflow/test | Result and limitations |
+|---|---|---|---|
+| TBD | TBD | Existing host allocation/session workflow | Previously reported passing; revalidation pending |
+
+## 15. Next task sequence
+
+1. Establish the current branch tip and inspect all CRA source, tests and workflows.
+2. Audit the existing session/controller/player integration for queue mutation and persistence side effects.
+3. Inspect pause/resume, track completion, gapless and crossfade runtime behavior.
+4. Define and test Fast Scan result classes and safe probes.
+5. Revalidate and complete the independent allocation core.
+6. Implement source → cassette → Fast Scan → allocation → review.
+7. Only then connect the reviewed preparation result to playback start.
+
+**V1 completion rule:** The full workflow in `CRA_TECHNICAL_HANDOFF_V1.md` must be demonstrated, including safe source handling, Fast Scan, allocation/review, manual flip, Side B completion, cleanup and restoration. A state machine, host test pass, emulator run or firmware build alone does not constitute a complete V1 feature.
