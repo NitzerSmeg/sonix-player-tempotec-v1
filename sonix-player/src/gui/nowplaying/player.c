@@ -6436,6 +6436,13 @@ static void update_repeat_button(void) {
 // per the active playback mode. If a next track starts, refresh the UI to it;
 // otherwise playback simply stays stopped (end of folder in normal mode).
 static void handle_track_finished(void) {
+	// CRA owns its private sequence while active. In particular, a natural
+	// completion at the end of Side A must not fall through to playlist advance.
+	if (device_state_cra_track_finished()) {
+		refresh_now_playing();
+		return;
+	}
+
 	// What is playing came from DLNA: the queue belongs to the phone, not to
 	// the player. Tell it the track finished and wait for the next URL,
 	// instead of drawing from a local queue one entry long.
