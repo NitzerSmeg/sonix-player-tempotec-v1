@@ -956,7 +956,7 @@ Run the full MIPS firmware build and test the workflow on the actual TempoTec V1
 | Streaming path detection investigated | Partial |
 | Pause/resume implementation | Inspected: `audio_pause()` immediately reports PAUSED; natural EOF reports STOPPED |
 | CRA source files | Allocation and session headers/sources added |
-| CRA allocation code | Implemented; host CI verification pending |
+| CRA allocation code | Implemented; host tests passed in GitHub Actions |
 | CRA Fast Scan | Not implemented |
 | CRA session state machine | Implemented and connected to device_state natural-completion handling |
 | CRA flip prompt and dedicated Continue transport control | Added to Now Playing; full device layout validation pending |
