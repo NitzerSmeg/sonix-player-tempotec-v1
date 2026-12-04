@@ -1009,6 +1009,9 @@ void device_state_cra_abort(void) {
 // tap on the file would build, but the track comes up paused at `position`
 // instead of playing.
 void device_state_restore_file(const char *filepath, double position) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	// Same reason as load_and_play: this changes the track too.
 	scrub_cancel();
 
@@ -1062,6 +1065,9 @@ static void restore_queue_album(void) {
 // next and prev work from the first press.
 void device_state_restore_index(library_index_t *ix, int start_index, const char *const *extra,
 								const int *extra_slots, int extra_count, const char *filepath, double position) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	// Same reason as load_and_play: this changes the track too.
 	scrub_cancel();
 
@@ -1125,6 +1131,9 @@ void device_state_restore_index(library_index_t *ix, int start_index, const char
 
 void device_state_restore_list(const char *const *list, int count, int start_index, bool custom, bool ordered,
 							   const char *filepath, double position) {
+	if (cra_is_active()) {
+		device_state_cra_abort();
+	}
 	// Same reason as load_and_play: this changes the track too.
 	scrub_cancel();
 
