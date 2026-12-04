@@ -736,7 +736,7 @@ void device_state_refresh_normalization(void) {
 //
 // `position` is where to start; below zero means the beginning, which is what
 // every caller but the resume below wants.
-static void load_and_play_at(const char *filepath, double position) {
+static void load_and_play_at_internal(const char *filepath, double position, bool persist_queue) {
 	// A position picked on the outgoing track means nothing on this one, and
 	// the track can change under a held button -- the queue advances on its
 	// own when the outgoing one ends.
@@ -778,7 +778,9 @@ static void load_and_play_at(const char *filepath, double position) {
 	snprintf(prepared_path, sizeof(prepared_path), "%s", current_metadata_file);
 	for (int i = 0; i < prepare_cb_count; i++) {
 		if (!prepare_cbs[i](current_metadata_file, sizeof(current_metadata_file))) {
-			queue_persist();
+			if (persist_queue) {
+				queue_persist();
+			}
 			return;
 		}
 	}
@@ -815,7 +817,22 @@ static void load_and_play_at(const char *filepath, double position) {
 	interrupted_file[0] = '\0';
 	interrupted_pos = -1.0;
 
-	queue_persist();
+	if (persist_queue) {
+		queue_persist();
+	}
+}
+
+static void load_and_play_at(const char *filepath, double position) {
+	load_and_play_at_internal(filepath, position, true);
+}
+
+void device_state_play_managed_file_at(const char *filepath, double position) {
+	if (!filepath || !filepath[0]) {
+		return;
+	}
+	// CRA owns the sequence while this file is active. In particular, do not
+	// write the temporary CRA track into the saved playlist position.
+	load_and_play_at_internal(filepath, position, false);
 }
 
 static void load_and_play(const char *filepath) { load_and_play_at(filepath, -1.0); }
