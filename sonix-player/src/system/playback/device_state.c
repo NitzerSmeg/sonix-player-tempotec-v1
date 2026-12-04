@@ -283,6 +283,12 @@ void device_state_remember_flush(void) {
 	// second of work on a connection that is already open.
 	stats_flush();
 
+	// CRA's temporary track must not replace the user's remembered track or
+	// audiobook bookmark when the device powers off during a cassette session.
+	if (cra_is_active()) {
+		return;
+	}
+
 	device_state_t state;
 	device_state_get(&state);
 	flush_book_position(&state);
@@ -562,6 +568,12 @@ static char interrupted_file[512];
 static double interrupted_pos = -1.0;
 
 void device_state_note_storage_gone(void) {
+	if (cra_is_active()) {
+		cra_session_abort(&cra_session);
+		memset(&cra_previous_playback, 0, sizeof(cra_previous_playback));
+		device_state_invalidate_crossfade();
+		return;
+	}
 	interrupted_file[0] = '\0';
 	interrupted_pos = -1.0;
 
