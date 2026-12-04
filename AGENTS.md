@@ -21,7 +21,7 @@ For every substantive task, read PROJECT.md, STATE.md, the complete active TASK.
 - Preserve the existing audio-input recorder; CRA is a playback scheduler, not a recorder.
 - Do not implement features excluded by the V1 handoff.
 - Inspect necessary callers, dependants, shared interfaces and persistence behavior; the file list is not permission to ignore dependencies.
-- If safe work requires an unauthorised file or fact, respond exactly `NEED: <file or fact> because <reason>` and stop.
+- If safe work requires an unauthorised file or fact, respond exactly `NEED: <file or fact> — <reason>` and stop. This rule applies to missing context for the current task, not to the absence of a successor task.
 - If new information changes scope or the done check, return to Plan.
 
 ## Verification and reporting
@@ -32,6 +32,15 @@ For every substantive task, read PROJECT.md, STATE.md, the complete active TASK.
 - The worker does not accept its own work. The user/operator reviews the diff and supplies actual done-check output to a separate Checkpoint session.
 - Checkpoint outcomes are ACCEPT, FIX, REPLAN or BLOCKED. After two unsuccessful FIX attempts, replan.
 - Do not change CRA_TECHNICAL_HANDOFF_V1.md or approved V1 behavior without explicit project-owner approval.
+
+## Session lifecycle and progress reconciliation
+
+- At every fresh session, verify the repository, branch and current commit, then read the latest PROJECT.md, STATE.md, TASK.md, this file and the authoritative records they identify. Repository files and verified branch state take precedence over chat recollection.
+- Resolve the correct stage from the records: an active approved task goes to Work; completed work awaiting acceptance goes to Checkpoint; an accepted task with no active task goes to a fresh Plan session; an unresolved owner decision stops at that decision.
+- A commit proves that a change exists, not that the task was accepted. Do not repeat a completed audit because STATE.md or TASK.md is stale; reconcile the mismatch against the diff, commit and deliverable.
+- Inspection and documentation tasks can be completed and independently checkpointed against their documentary done checks. Do not require an unrelated software build when executable behavior was not changed; state that runtime behavior remains unverified.
+- Work reports completed deliverables as checkpoint-pending and stops. It must not self-accept or start a successor task. The absence of a successor TASK.md is not a reason to emit NEED.
+- After ACCEPT, record the task and evidence in PROJECT_CHECKLIST.md, update STATE.md, and close or replace TASK.md. A fresh Plan session then proposes the next bounded task. Planning does not itself authorize implementation; retain any project-owner approval gate before Work begins.
 
 ## User/environment constraints
 
