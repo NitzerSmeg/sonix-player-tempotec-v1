@@ -98,11 +98,11 @@
 
 - [ ] Use manual cassette flipping only in V1.
 - [ ] Stop after the final Side A track completes.
-- [ ] Display a persistent “SIDE A COMPLETE — FLIP TAPE” prompt.
+- [x] Display a persistent translated Side A completion / flip prompt.
 - [ ] Wait indefinitely for the user to physically flip the cassette.
-- [ ] Require a dedicated Continue command to start Side B.
-- [ ] Start at the first Side B track after Continue.
-- [ ] Ensure normal Play/Pause cannot bypass the flip prompt.
+- [x] Require a separate dedicated Continue button to start Side B.
+- [x] Start at the first Side B track after Continue in the session controller.
+- [x] Ensure normal Play/Pause cannot bypass the flip prompt.
 - [ ] Do not implement automatic reverse, countdowns, timed allowances, or automatic resume.
 
 ## 9. Playback integration
@@ -111,23 +111,23 @@
 - [ ] Use existing playback controls wherever practical.
 - [ ] Do not create a separate audio playback engine.
 - [ ] Ensure CRA playback follows the planned track order.
-- [ ] Intercept normal track completion while a CRA session is active.
-- [ ] Prevent automatic advancement beyond the Side A boundary.
-- [ ] Prevent automatic advancement beyond the Side B boundary.
-- [ ] Stop playback after the final planned track.
-- [ ] Ensure the CRA schedule cannot be bypassed by normal queue behaviour.
+- [x] Intercept normal track completion while a CRA session is active.
+- [x] Prevent automatic advancement beyond the Side A boundary.
+- [x] Prevent automatic advancement beyond the Side B boundary.
+- [x] Stop CRA's sequence after the final planned track and restore the previous playback context.
+- [x] Prevent normal queue auto-advance, on-screen skip controls and crossfade staging from bypassing CRA.
 - [ ] Handle playback errors during an active session.
 - [ ] Ensure normal playback resumes working after CRA ends.
 
 ## 10. Queue and playback-state preservation
 
-- [x] Add a managed playback entry point that does not replace or persist the playlist queue (live session integration pending).
+- [x] Add managed playback entry points and use them for CRA tracks without replacing or persisting the playlist queue.
 
-- [ ] Capture the original playback context before starting CRA.
-- [ ] Preserve the original queue contents and order.
-- [ ] Preserve the current track.
-- [ ] Preserve the current playback position.
-- [ ] Preserve the user's playback mode.
+- [x] Capture the original current track, position and playback status before starting CRA.
+- [x] Keep the original playlist queue and ordering untouched by CRA managed playback.
+- [x] Restore the previous track on CRA completion or abort when one was loaded.
+- [x] Restore the previous position when the previous track was playing or paused.
+- [x] Leave the user's playback mode and saved playlist configuration untouched.
 - [ ] Preserve queue type and source information where possible.
 - [ ] Preserve library-backed queue specifications rather than flattening them into a list of paths.
 - [ ] Account for appended tracks and their queue positions.
@@ -142,8 +142,8 @@
 
 ### Crossfade
 
-- [ ] Prevent crossfade during an active CRA session.
-- [ ] Invalidate any pending crossfade plan when CRA starts.
+- [x] Prevent crossfade staging during an active CRA session.
+- [x] Invalidate any pending crossfade plan when CRA starts.
 - [ ] Preserve the user's original crossfade enabled state.
 - [ ] Preserve the user's crossfade mode.
 - [ ] Preserve the user's crossfade duration.
@@ -202,7 +202,8 @@
 
 ### Allocation tests
 
-- [ ] Allocation and session host tests pass in GitHub Actions (run pending).
+- [x] Allocation and session host tests pass in GitHub Actions.
+- [ ] Verify full device_state/player firmware build and device behavior.
 
 - [ ] Test each standard cassette preset.
 - [ ] Test custom cassette durations.
