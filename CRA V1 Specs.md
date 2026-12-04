@@ -179,11 +179,23 @@ V1 supports manual cassette flipping only.
 
 The waiting state has no countdown or timeout. CRA must not switch sides, resume playback, or start Side B automatically. The normal Play/Pause control must not act as Continue.
 
-## 8. Playback management
+## 8. Session state
+
+The CRA session state machine must represent these states:
+
+- **IDLE:** No CRA session owns playback.
+- **PLAYING_SIDE_A:** Tracks are playing in planned Side A order.
+- **WAITING_FOR_FLIP:** The final Side A track has ended. Playback is stopped and the flip prompt remains until the user presses Continue.
+- **PLAYING_SIDE_B:** Tracks are playing in planned Side B order.
+- **COMPLETE:** The final Side B track has ended.
+
+Only the dedicated Continue command may transition from WAITING_FOR_FLIP to PLAYING_SIDE_B. Track-completion events received while waiting must not advance the session. Abort returns the session to IDLE.
 
 ## 9. Playback management
 
-CRA must use the existing Sonix playback queue and playback engine.
+CRA must use the existing Sonix audio playback engine, but it must keep its own private planned track sequence. The user's playlist queue must not be replaced with the CRA sequence.
+
+A managed playback entry point may load an individual CRA track without replacing or persisting the user's playlist queue. The original playback context still needs to be captured and restored when the CRA session ends or is aborted.
 
 It must not introduce a separate audio playback engine.
 
