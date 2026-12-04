@@ -987,6 +987,7 @@ bool device_state_cra_track_finished(void) {
 	case CRA_SESSION_FINISHED:
 		device_state_invalidate_crossfade();
 		cra_restore_previous_playback();
+		cra_session_destroy(&cra_session); // release the private path list after the session ends
 		break;
 	default:
 		device_state_cra_abort();
