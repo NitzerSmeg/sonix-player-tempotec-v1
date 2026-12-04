@@ -99,15 +99,29 @@ GitHub Actions run [47294849054](https://github.com/NitzerSmeg/sonix-player-temp
 
 7. **SonixLink.** `gui/wireless/sonixlink.c` applies remote app commands. Next/Previous and Play/Pause use the same player handlers; Stop calls `device_state_stop()`; Seek calls `device_state_seek()`; Play Path and queue-index commands use normal track-selection APIs that abort active CRA. These remote commands are not covered by the Now Playing button visibility changes.
 
-### Findings and safe recommendation
+### Findings and implementation recommendations
 
 - The natural Side A completion interception and the gapless hold timeout are consistent with a hard stop at the boundary when no other command intervenes.
-- The dedicated Continue control is not currently the only way out of flip wait. Ordinary Next/Previous, the Previous-to-seek path, scrub/slider seek, DLNA, SonixLink and other track-selection/stop commands can alter or terminate CRA ownership. Some are intentional abort/selection semantics, but they must not be mistaken for a protected flip wait.
-- Keep an explicit abort action distinct from ordinary transport. During `WAITING_FOR_FLIP`, guard ordinary Play/Pause, Next, Previous and seek/scrub at a shared playback-control boundary, and cover the AAM gesture and remote command paths. If a command is intended to abort CRA, make that explicit rather than allowing an ordinary skip to do so as a side effect.
-- Resolve the pending crossfade-handoff race before asserting crossfade cannot cross a CRA boundary.
-- Preserve gapless as configured; the existing no-next-track hold timeout is sufficient in the inspected normal EOF path. If a future design nevertheless needs a temporary runtime override, use `audio_set_gapless()` and restore the captured value; never use the persistent Music Settings wrapper.
-- For temporary fade/crossfade handling, use the direct audio runtime setters and restore the captured enabled state, mode and duration on both completion and abort. Avoid the persistent Music Settings wrappers during CRA.
+- The dedicated Continue control remains the only permitted mechanism for crossing from Side A to Side B. Ordinary Play/Pause must not start Side B.
+- A CRA Next or Previous key press is an intentional **abort**, not ordinary queue navigation. On detection, stop CRA playback immediately and retain which cassette side was active at that instant. Require the cassette to be manually set up again, then restart playback on that same side. Do not advance the ordinary queue or automatically switch sides. The exact restart track/position within that side is not specified by this decision and must not be assumed.
+- The current implementation does not yet meet that Next/Previous contract: `device_state_next()` and `device_state_prev()` call `device_state_cra_abort()`, whose current restoration path returns to the pre-CRA playback context. The player Previous-to-seek path can bypass those functions. The CRA side identity must be captured before destroying the session; a follow-on implementation must route both button detections to the same abort-and-preserve-side behavior before any ordinary seek/queue handling.
+- **Crossfade is prohibited during CRA.** It must never be used to transition between CRA tracks or across a side boundary. Treat the already-committed handoff race above as a correctness issue to eliminate, not as a feature to accommodate. Do not solve this by writing user preferences or by temporarily changing global audio settings. Use a CRA-local exclusion at the relevant staging/mixing/handoff boundary, and ensure any already-pending handoff cannot be consumed as an ordinary queue transition during CRA. The existing CRA staging invalidation is useful but is not sufficient evidence on its own.
+- **Gapless is optional and deferred.** It is not a V1 acceptance requirement and must not delay a functioning V1. Leave the saved gapless preference untouched; do not add a CRA-specific gapless toggle or temporary global override for V1. The existing no-next-track hold timeout is acceptable for the V1 hard-stop path based on the inspected source flow. Revisit gapless only as a separately scoped enhancement after V1.
+- **Do not use Bluetooth, DLNA or SonixLink as CRA controls.** They are unsupported/out of scope during CRA V1. Leave their current behavior unchanged if restricting them would delay a functioning V1; do not expand this milestone to add remote-control filtering. Document that their behavior during CRA is not guaranteed.
+- Do not change persisted or runtime global audio settings as temporary CRA overrides. The direct audio setters avoid persistence, but they still mutate global runtime state; they are not the preferred CRA mechanism under this clarified requirement. Enforce CRA's no-crossfade rule within CRA-specific playback control instead.
+- Preserve normal non-CRA playback behavior and the saved audio preferences. Keep the existing audio-input recorder untouched.
 
+### User-confirmed V1 decisions
+
+These decisions supersede the earlier provisional recommendations in this audit:
+
+1. Next/Previous detection during CRA aborts playback. Preserve the active cassette side as it was when the key was detected; require manual cassette re-setup; restart on that same side. Do not treat the key press as a normal queue skip.
+2. Crossfade is never permitted in CRA.
+3. Gapless is a possible later option, not a V1 requirement; it must not delay V1.
+4. CRA must not temporarily change persisted or global runtime audio settings.
+5. Bluetooth, DLNA and SonixLink are not supported CRA control paths in V1. Leave them unchanged if adding restrictions would delay a working V1.
+6. Dedicated Continue remains the only Side A-to-Side B transition.
+7. No source changes, UI changes, new settings, launch-flow work or Fast Scan are authorized by the inspection task.
 ### Verification limits
 
 - No source files or legacy CRA reference documents were changed for this task.
