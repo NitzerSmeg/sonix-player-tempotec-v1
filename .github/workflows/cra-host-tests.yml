@@ -1,0 +1,32 @@
+name: CRA host tests
+
+on:
+  push:
+    branches:
+      - cra-integration
+    paths:
+      - '.github/workflows/cra-host-tests.yml'
+      - 'sonix-player/src/system/playback/cra*.c'
+      - 'sonix-player/src/system/playback/cra*.h'
+      - 'sonix-player/tests/test_cra*.c'
+      - 'sonix-player/tests/Makefile'
+  pull_request:
+    paths:
+      - '.github/workflows/cra-host-tests.yml'
+      - 'sonix-player/src/system/playback/cra*.c'
+      - 'sonix-player/src/system/playback/cra*.h'
+      - 'sonix-player/tests/test_cra*.c'
+      - 'sonix-player/tests/Makefile'
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+      - name: Run CRA allocation and session tests
+        working-directory: sonix-player/tests
+        run: make cra
