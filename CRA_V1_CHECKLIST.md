@@ -24,14 +24,15 @@
 ## 2. Core CRA module
 
 - [x] Create a dedicated CRA module.
-- [ ] Define a clear CRA session state.
+- [x] Define a clear CRA session state (IDLE, PLAYING_SIDE_A, WAITING_FOR_FLIP, PLAYING_SIDE_B, COMPLETE).
 - [ ] Define cassette configuration and capacity data.
 - [ ] Define track-list and track-duration data structures.
 - [x] Define side allocation results.
-- [ ] Define the manual Side A flip-wait state.
+- [x] Define the manual Side A flip-wait state.
 - [ ] Define scan results and error reporting.
-- [ ] Define start, pause, dedicated Continue, abort, and completion operations.
-- [ ] Ensure CRA can be inactive without changing normal playback behaviour.
+- [x] Define start, dedicated Continue, abort, and natural track-completion transitions in the independent session state machine.
+- [ ] Integrate pause/resume operations with the player.
+- [x] Keep the CRA session state machine independent of normal playback when inactive.
 
 ## 3. Supported source material
 
@@ -120,6 +121,8 @@
 
 ## 10. Queue and playback-state preservation
 
+- [x] Add a managed playback entry point that does not replace or persist the playlist queue (live session integration pending).
+
 - [ ] Capture the original playback context before starting CRA.
 - [ ] Preserve the original queue contents and order.
 - [ ] Preserve the current track.
@@ -131,7 +134,7 @@
 - [ ] Determine which streaming and special queue types can be safely restored.
 - [ ] Reject unsupported starting contexts safely rather than risking queue loss.
 - [ ] Restore the original playback context when CRA ends or is aborted, where technically supported.
-- [ ] Verify that temporary CRA queue changes do not overwrite the user's saved playback mode.
+- [ ] Verify that CRA does not overwrite the user's saved playback mode.
 
 **Implementation caution:** Existing queue persistence is not the same as temporary session restoration. The CRA implementation must explicitly manage the original playback context.
 
@@ -198,6 +201,8 @@
 ## 15. Testing
 
 ### Allocation tests
+
+- [ ] Allocation and session host tests pass in GitHub Actions (run pending).
 
 - [ ] Test each standard cassette preset.
 - [ ] Test custom cassette durations.
@@ -284,7 +289,7 @@ These are not V1 acceptance requirements.
 ## 17. Release readiness
 
 - [ ] All V1 acceptance requirements are implemented.
-- [x] Core contiguous-allocation unit tests pass (host compiler); full suite and device validation remain pending.
+- [ ] Allocation and session host tests pass in GitHub Actions (run pending).
 - [ ] All critical playback-boundary tests pass.
 - [ ] Queue and playback restoration limitations are documented.
 - [ ] No known issue can silently omit a track.
