@@ -16,7 +16,7 @@ This is the current methodology-era progress record. It records tasks accepted t
 
 | Date | Task | Milestone | Checkpoint | Commit |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-04 | Audit CRA playback-context preservation | M1 | ACCEPT | `da69727db3c69ff77a6d9a735351ab441b86507e` |
 
 ## Verification evidence
 
