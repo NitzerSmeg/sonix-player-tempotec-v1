@@ -883,37 +883,40 @@ Before writing substantial code, decide:
 - Temporary crossfade suppression and guaranteed side-boundary interception.
 - Common cleanup routine.
 
-## Step 5 — Implement allocation independently
+## Step 5 — Allocation and session-state foundations
 
-Implement cassette capacity and contiguous track allocation first.
+Implemented:
 
-This logic can be tested without starting or changing audio playback.
+- Contiguous cassette-side allocation in `src/system/playback/cra.c`.
+- Independent manual-flip state machine in `src/system/playback/cra_session.c`.
+- Host tests for allocation, Side A boundary waiting, dedicated Continue, Side B start and completion.
 
-## Step 6 — Add Fast Scan
+GitHub Actions host tests pass. They do not compile the full player firmware.
 
-Implement the limited V1 scan and its result reporting.
+## Step 6 — Playback integration
 
-Do not implement Deep Verification.
+Implemented, pending full firmware/device validation:
 
-## Step 7 — Add playback integration
+- Queue-preserving managed play and paused-restore entry points in `device_state.c`.
+- A CRA controller that snapshots the previous current track, position and status.
+- Natural track completion interception before normal queue advancement.
+- Guards against normal auto-advance, Next/Previous bypass, Play/Pause bypass at the flip boundary and crossfade staging.
+- Previous playback-context restoration on successful completion or abort.
+- A dedicated Continue button and persistent translated Side A flip prompt in Now Playing.
 
-Only after the allocation and source validation foundations are tested:
+The ordinary playlist contents, ordering and playback mode are not replaced by CRA.
 
-- Add CRA playback session management.
-- Add boundary interception.
-- Add transition timing.
-- Add interruption handling.
-- Add restoration.
+## Step 7 — Add Fast Scan
 
-## Step 8 — Add LVGL interface
+Implement the limited V1 scan and its result reporting. Do not implement Deep Verification. Confirm the supported local source types and file-open behavior before allowing a source into a CRA plan.
 
-Build the small-screen UI around the tested CRA core.
+## Step 8 — Add source selection and allocation UI
 
-## Step 9 — Build and test
+Build the small-screen source selection, cassette capacity selection, allocation review and unknown-duration correction flow around the tested CRA core.
 
-Use the existing GitHub Actions firmware workflow after source changes are ready.
+## Step 9 — Full build and device validation
 
-Test on the actual TempoTec V1 before treating the implementation as complete.
+Run the full MIPS firmware build and test the workflow on the actual TempoTec V1. The host-test workflow alone does not establish that the modified `device_state.c` and `player.c` compile for the target or behave correctly on hardware.
 
 ---
 
