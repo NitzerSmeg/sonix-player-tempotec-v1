@@ -2203,18 +2203,15 @@ $(BUILD)/test_browser_grid: $(BROWSER_GRID_UI_OBJ)
 -include $(BROWSER_GRID_UI_OBJ:.o=.d)
 
 # CRA session state tests: independent of LVGL, playlists and the audio device.
-.PHONY: cra-session
-cra-session: $(BUILD)/test_cra_session
-	$(BUILD)/test_cra_session
-
 $(BUILD)/test_cra_session: test_cra_session.c $(ROOT)/src/system/playback/cra_session.c $(ROOT)/src/system/playback/cra_session.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_cra_session.c $(ROOT)/src/system/playback/cra_session.c $(LDFLAGS) $(LDLIBS)
 
 # CRA cassette-side allocation tests: pure logic, no LVGL or audio dependencies.
-.PHONY: cra
-cra: $(BUILD)/test_cra
+.PHONY: cra cra-session
+cra: $(BUILD)/test_cra $(BUILD)/test_cra_session
 	$(BUILD)/test_cra
+	$(BUILD)/test_cra_session
 
 $(BUILD)/test_cra: test_cra.c $(ROOT)/src/system/playback/cra.c $(ROOT)/src/system/playback/cra.h
 	@mkdir -p $(BUILD)
