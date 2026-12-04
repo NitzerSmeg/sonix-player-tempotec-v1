@@ -14,7 +14,7 @@ Cassette Recording Assistant (CRA) is a playback-management feature for the Temp
 
 Its purpose is to make recording albums and playlists onto analogue cassette tapes straightforward and predictable.
 
-CRA calculates which tracks should be recorded on each cassette side, manages playback at the correct boundaries, and coordinates manual or automatic-reverse cassette transitions.
+CRA calculates which tracks should be recorded on each cassette side and manages playback at the correct boundaries. V1 uses a manual cassette flip: Side A stops at its final track, and Side B starts only after the user physically flips the cassette and presses the dedicated Continue command.
 
 CRA is not a separate music player. It must use the existing Sonix playback engine and playback controls.
 
@@ -29,7 +29,7 @@ The original album or playlist must remain unchanged.
 5. **Use existing playback infrastructure.** CRA must integrate with Sonix's existing queue and playback engine.
 6. **Preserve user settings.** Temporary CRA behaviour must not overwrite saved playback preferences.
 7. **Make transitions predictable.** Playback must stop at the intended cassette-side boundary.
-8. **Make timing configurable.** Recorder-specific delays and allowances must be adjustable.
+8. **Keep side changes user-controlled.** CRA must wait indefinitely at the Side A boundary until the user presses Continue.
 9. **Keep V1 focused.** V1 provides Fast Scan and the complete recording workflow, not comprehensive library integrity verification.
 
 ## 3. Supported source material
@@ -68,7 +68,7 @@ A custom cassette duration must also be supported.
 
 For custom durations, each side receives half the total cassette duration.
 
-The side capacity is the maximum planned programme duration for that side. Timing allowances for tape ends and recorder transitions are handled separately.
+The side capacity is the maximum planned programme duration for that side. V1 does not add timing allowances or automatic transition delays.
 
 ## 5. Track allocation
 
@@ -166,74 +166,20 @@ The following are explicitly deferred to V2:
 
 Any existing groundwork for these features must not be invoked as part of the V1 workflow.
 
-## 7. Recorder profiles
+## 7. Side transition
 
-CRA must support saved recorder profiles.
+V1 supports manual cassette flipping only.
 
-Each profile represents a cassette recorder or deck and stores its transition configuration.
+1. CRA plays Side A tracks in their planned order.
+2. When the final Side A track finishes, CRA stops playback and enters a persistent waiting state.
+3. CRA displays a clear instruction such as **SIDE A COMPLETE — FLIP TAPE**.
+4. The user physically flips the cassette and prepares the recorder.
+5. The user presses a dedicated **Continue** command.
+6. CRA starts the first Side B track.
 
-A profile must include:
+The waiting state has no countdown or timeout. CRA must not switch sides, resume playback, or start Side B automatically. The normal Play/Pause control must not act as Continue.
 
-- Recorder name.
-- Transition mode.
-- Tape-end allowance.
-- Manual Side B start allowance.
-- Automatic-reverse allowance.
-
-The user must be able to select a recorder profile when preparing a recording.
-
-Profile values must be editable and retained for future sessions.
-
-## 8. Transition modes
-
-CRA V1 supports two transition modes.
-
-### 8.1 Manual cassette flip
-
-In manual mode:
-
-1. CRA plays Side A.
-2. At the end of Side A, CRA pauses playback.
-3. The user flips the cassette.
-4. The user prepares the recorder for Side B.
-5. The user presses Continue when ready.
-6. CRA applies the configured Side B start allowance.
-7. Side B playback begins.
-
-There must be no fixed countdown that forces the user to flip the cassette.
-
-The user controls when Side B resumes.
-
-The default Side B start allowance is 8 seconds.
-
-This allowance must be configurable per recorder profile.
-
-### 8.2 Automatic reverse
-
-In automatic-reverse mode:
-
-1. The user starts CRA and the cassette recorder together.
-2. CRA plays Side A.
-3. At the planned Side A endpoint, CRA pauses playback.
-4. The recorder performs its automatic reverse operation.
-5. CRA waits for the configured automatic-reverse allowance.
-6. CRA resumes playback for Side B.
-
-The default automatic-reverse allowance is 8 seconds.
-
-The allowance is measured from the beginning of CRA's pause at the Side A boundary.
-
-The allowance must be configurable per recorder profile.
-
-### 8.3 Tape-end allowance
-
-The tape-end allowance accounts for the difference between the planned programme endpoint and the practical end of the cassette recording.
-
-The default is 8 seconds.
-
-It must be independently configurable per recorder profile.
-
-It must not be confused with the Side B start allowance or automatic-reverse allowance.
+## 8. Playback management
 
 ## 9. Playback management
 
@@ -250,7 +196,7 @@ During an active CRA session:
 - The next side must not start until the applicable transition procedure is complete.
 - Playback must stop after the planned final track on Side B.
 
-CRA must account for the existing player behaviours that could interfere with these requirements, including automatic queue advancement, gapless playback and crossfade.
+CRA must account for existing player behaviours that could interfere with the planned sequence, including automatic queue advancement, crossfade handoff and any gapless transition that could cross a cassette-side boundary.
 
 ### 9.1 Crossfade
 
@@ -262,13 +208,9 @@ When CRA ends or is aborted, normal crossfade behaviour must be restored without
 
 CRA must never use crossfade.
 
-### 9.2 Gapless playback
+### 9.2 Gapless playback boundary
 
-Gapless playback must be handled so that it cannot cause the next track to begin before CRA has made its transition decision.
-
-The user's saved gapless preference must be preserved.
-
-Normal gapless behaviour must be restored when CRA ends or is aborted.
+V1 adds no gapless-playback toggle or separate gapless mode. Existing gapless behavior must never start a track beyond the current cassette-side boundary.
 
 ### 9.3 Playback queue preservation
 
@@ -319,12 +261,12 @@ The UI must support the complete V1 workflow:
 1. Select an album or playlist.
 2. Select a cassette preset or custom duration.
 3. Select a recorder profile.
-4. Select or confirm the transition mode.
+4. Confirm the manual-flip workflow.
 5. Run Fast Scan.
 6. Resolve eligible unknown durations.
 7. Review the Side A and Side B allocation.
 8. Start the recording session.
-9. Manage manual or automatic-reverse transitions.
+9. Wait at the Side A boundary and use the dedicated Continue command after physically flipping the cassette.
 10. Continue, suspend or abort as appropriate.
 
 The interface must make the following information clear:
@@ -332,12 +274,12 @@ The interface must make the following information clear:
 - Selected source.
 - Selected cassette format.
 - Selected recorder.
-- Transition mode.
+- Manual-flip workflow.
 - Side A track allocation and duration.
 - Side B track allocation and duration.
 - Scan warnings and unresolved problems.
 - Current session side and track.
-- Current transition or pause state.
+- Current state, including the Side A flip prompt.
 
 The interface must remain usable on the small display without requiring unnecessarily complicated navigation.
 
@@ -358,7 +300,7 @@ On abort:
 - The user's saved playback preferences are restored.
 - The original playback context is restored where possible.
 
-CRA must not leave crossfade or gapless settings altered after the session.
+CRA must not leave crossfade settings altered after the session. V1 does not change a saved gapless preference.
 
 ## 13. Explicit V1 exclusions
 
@@ -374,6 +316,9 @@ The following are not part of V1:
 - Streaming-only or remote playback sources.
 - A separate playback engine.
 - Automatic cassette deck control or hardware integration.
+- Automatic reverse.
+- Timed transition allowances or countdowns.
+- A gapless-playback toggle or CRA-specific gapless mode.
 - Automatic measurement of the physical tape position.
 - Automatic detection of whether a cassette has physically reversed.
 
@@ -407,14 +352,9 @@ CRA V1 is considered functionally complete only when all the following have been
 
 ### Recorder profiles and transitions
 
-- [ ] Recorder profiles can be created and saved.
-- [ ] Recorder settings can be edited.
-- [ ] Manual flip mode works.
-- [ ] Manual Side B start allowance is configurable.
-- [ ] Automatic-reverse mode works.
-- [ ] Automatic-reverse allowance is configurable.
-- [ ] Tape-end allowance is configurable.
-- [ ] Default allowances are 8 seconds, but this number should be customizable.
+- [ ] Manual cassette flip is the only V1 transition mode.
+- [ ] The Side A completion prompt remains visible indefinitely.
+- [ ] Only the dedicated Continue command starts Side B.
 
 ### Playback integration
 
@@ -422,10 +362,9 @@ CRA V1 is considered functionally complete only when all the following have been
 - [ ] Playback follows the planned track order.
 - [ ] Side A ends at the planned boundary.
 - [ ] Manual mode waits for user confirmation.
-- [ ] Automatic-reverse mode waits for the configured allowance.
 - [ ] Side B starts at the correct point.
 - [ ] Final playback stops after the last planned track.
-- [ ] Gapless playback cannot bypass CRA boundaries.
+- [ ] Existing gapless behavior cannot bypass CRA side boundaries.
 - [ ] Crossfade is suppressed during CRA.
 - [ ] Original user audio preferences are restored.
 - [ ] Original playback context is preserved and restored.
