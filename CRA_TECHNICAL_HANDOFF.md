@@ -699,7 +699,6 @@ Owns:
 - Session state.
 - Cassette configuration.
 - Track allocation.
-- Recorder profiles.
 - Session lifecycle and side-boundary state.
 - Session lifecycle.
 
@@ -950,12 +949,12 @@ Test on the actual TempoTec V1 before treating the implementation as complete.
 | Existing gapless boundary behavior | To verify |
 | Streaming path detection investigated | Partial |
 | Pause/resume implementation | Not yet inspected |
-| CRA source files | Not created |
-| CRA allocation code | Not implemented |
+| CRA source files | Allocation header/source added |
+| CRA allocation code | Implemented; tests added, execution pending |
 | CRA Fast Scan | Not implemented |
 | CRA session manager | Not implemented |
 | CRA UI | Not implemented |
-| CRA tests | Not implemented |
+| CRA allocation tests | Added; execution pending |
 | CRA firmware build | Not run |
 
 ---
