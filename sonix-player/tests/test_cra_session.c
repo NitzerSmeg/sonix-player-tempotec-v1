@@ -53,6 +53,10 @@ static void test_validation_and_reuse(void) {
 	assert(cra_session_state(&session) == CRA_SESSION_IDLE);
 	assert(cra_session_start(&session, good_paths, 2, 1, path, sizeof(path)) == CRA_SESSION_START_TRACK);
 	assert(cra_session_start(&session, good_paths, 2, 1, path, sizeof(path)) == CRA_SESSION_ERROR);
+	assert(cra_session_track_finished(&session, tiny, sizeof(tiny)) == CRA_SESSION_ERROR);
+	assert(cra_session_current_index(&session) == 0);
+	assert(cra_session_track_finished(&session, path, sizeof(path)) == CRA_SESSION_START_TRACK);
+	assert(strcmp(path, "B1") == 0);
 	cra_session_abort(&session);
 	assert(cra_session_start(&session, good_paths, 2, 1, path, sizeof(path)) == CRA_SESSION_START_TRACK);
 	cra_session_destroy(&session);
