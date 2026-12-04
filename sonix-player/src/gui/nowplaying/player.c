@@ -90,6 +90,7 @@ lv_obj_t *player_screen;
 static lv_obj_t *player_menu;
 static lv_obj_t *play_btn;
 static lv_obj_t *play_btn_icon;
+static lv_obj_t *cra_continue_btn;
 static lv_obj_t *song_title_label;
 static lv_obj_t *song_artist_label;
 static hiresbadge_view_t hires_badge;
@@ -104,6 +105,7 @@ static void update_fav_button(void);
 static void update_speed_button(void);
 static void update_format_label(const device_state_t *state);
 static void update_repeat_button(void);
+static void update_cra_controls(void);
 
 // The colour the chrome on this page is drawn in: the theme's accent normally,
 // and the sleeve's own while the alternative layout is up, or in any
@@ -637,6 +639,22 @@ static void apply_connecting(void) {
 	}
 }
 
+// While CRA is active, the transport cannot offer skip controls that would
+// disturb its private sequence. At the Side A boundary the ordinary Play/Pause
+// control is replaced by a distinct Continue button.
+static void update_cra_controls(void) {
+	if (!play_btn || !cra_continue_btn) {
+		return;
+	}
+	bool active = device_state_cra_active();
+	bool waiting = device_state_cra_state() == CRA_SESSION_WAITING_FOR_FLIP;
+	bool hide_skips = active || live_transport_hidden;
+	if (prev_btn_obj) lv_obj_set_hidden(prev_btn_obj, hide_skips);
+	if (next_btn_obj) lv_obj_set_hidden(next_btn_obj, hide_skips);
+	lv_obj_set_hidden(play_btn, waiting);
+	lv_obj_set_hidden(cra_continue_btn, !waiting || live_mode);
+}
+
 // Switches the transport between a track and a live stream. Cheap and
 // idempotent: called from every now-playing refresh, and does nothing at all
 // unless the mode actually changed.
@@ -1073,6 +1091,7 @@ static void apply_playback_status(audio_status_t status) {
 			lv_timer_pause(sleep_timer);
 		}
 	}
+	update_cra_controls();
 }
 
 // "3/24": which track of the queue is playing.
@@ -5709,6 +5728,11 @@ static void refresh_now_playing(void) {
 	lyrics_request(&state);
 
 	refresh_cover(file);
+	if (device_state_cra_state() == CRA_SESSION_WAITING_FOR_FLIP) {
+		scrolltext_set(song_title_label, tr("cra_side_a_complete"));
+		scrolltext_set(song_artist_label, tr("cra_flip_prompt"));
+	}
+	update_cra_controls();
 }
 
 // The parts of the now-playing display a live stream changes while it runs:
@@ -6653,6 +6677,17 @@ static void update_progress(void) {
 		// file's position behind would turn the next local track's first poll
 		// into a jump of however long the station had been on.
 		stats_note_idle();
+	}
+}
+
+
+static void cra_continue_btn_event_cb(lv_event_t *e) {
+	(void)e;
+	if (device_state_cra_continue()) {
+		refresh_now_playing();
+		device_state_t state;
+		device_state_get(&state);
+		apply_playback_status(state.status);
 	}
 }
 
@@ -9093,6 +9128,26 @@ void player_init(gui_config_t *cfg) {
 	play_btn_icon = lv_image_create(play_btn);
 	lv_obj_center(play_btn_icon);
 	apply_playback_status(AUDIO_STATUS_STOPPED); // start on the play glyph
+
+	// Dedicated CRA Continue control. It occupies the play button's place in
+	// the transport row but is a separate LVGL object and event path, so a
+	// normal Play/Pause press can never cross the cassette-side boundary.
+	cra_continue_btn = lv_btn_create(player_controls_buttons);
+	lv_obj_set_size(cra_continue_btn, compact ? COMPACT_PLAY_BTN : 84, compact ? COMPACT_PLAY_BTN : 84);
+	lv_obj_set_style_bg_color(cra_continue_btn, chrome_accent(), 0);
+	lv_obj_set_style_bg_opa(cra_continue_btn, LV_OPA_COVER, 0);
+	lv_obj_set_style_border_width(cra_continue_btn, 0, 0);
+	lv_obj_set_style_shadow_width(cra_continue_btn, 0, 0);
+	lv_obj_set_style_radius(cra_continue_btn, 12, 0);
+	lv_obj_add_event_cb(cra_continue_btn, cra_continue_btn_event_cb, LV_EVENT_CLICKED, NULL);
+	lv_obj_t *cra_continue_text = lv_label_create(cra_continue_btn);
+	lv_label_set_text(cra_continue_text, tr("audiobook_continue"));
+	lv_obj_add_style(cra_continue_text, &theme_style_text, 0);
+	lv_obj_set_style_text_font(cra_continue_text, &font_ui_14, 0);
+	lv_obj_set_width(cra_continue_text, compact ? COMPACT_PLAY_BTN - 8 : 76);
+	lv_obj_set_style_text_align(cra_continue_text, LV_TEXT_ALIGN_CENTER, 0);
+	lv_obj_center(cra_continue_text);
+	lv_obj_set_hidden(cra_continue_btn, true);
 
 	lv_obj_t *next_btn = lv_btn_create(player_controls_buttons);
 	next_btn_obj = next_btn;
