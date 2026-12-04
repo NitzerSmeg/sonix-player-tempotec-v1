@@ -11,6 +11,8 @@
 **Target display:** 240 × 320 LVGL  
 **Handoff status:** Repository investigation underway; CRA implementation not yet integrated
 
+> **Authoritative V1 scope update:** The revised manual-flip workflow supersedes all older transition notes below. Side A plays through its final track, then playback stops and CRA waits indefinitely for the user to physically flip the cassette and press a dedicated Continue command. Side B starts at its first track only after Continue. There is no automatic reverse, countdown, timed allowance, or automatic resume. A dedicated gapless toggle/mode is deferred; existing gapless/crossfade behavior must not cross a side boundary. Preserve the original queue and saved settings.
+
 ---
 
 # 1. Project objective
@@ -202,41 +204,19 @@ Each side gets half the total cassette duration.
 - If no valid split exists, report that the playlist cannot be allocated.
 - Round durations up to whole seconds.
 
-## 5.4 Transition modes
+## 5.4 Side A / Side B transition
 
-### Manual flip
+V1 uses manual cassette flipping only:
 
-1. Side A finishes.
-2. CRA pauses playback.
-3. User flips the cassette.
-4. User presses Continue when the recorder is ready.
-5. CRA applies the configured Side B start allowance.
-6. Side B begins.
+1. Play Side A tracks in order.
+2. After the final Side A track ends, stop playback and enter a persistent waiting state.
+3. Display **SIDE A COMPLETE — FLIP TAPE** (or equivalent).
+4. Wait indefinitely for the user to flip the cassette and press the dedicated Continue command.
+5. Start the first Side B track.
 
-There is no fixed flip countdown.
+Normal Play/Pause must not bypass the flip prompt. There is no automatic reverse, countdown, timing allowance, or automatic resume.
 
-### Automatic reverse
-
-1. CRA playback and recorder recording start together.
-2. Side A finishes.
-3. CRA pauses.
-4. Recorder performs its automatic reverse operation.
-5. CRA waits for the configured reverse allowance.
-6. CRA resumes Side B.
-
-The reverse allowance is measured from the beginning of the CRA pause.
-
-The player cannot assume it can detect the physical recorder's reverse operation.
-
-## 5.5 Timing settings
-
-Each recorder profile stores independent values:
-
-- Tape-end allowance — default 8 seconds.
-- Manual Side B start allowance — default 8 seconds.
-- Automatic reverse allowance — default 8 seconds.
-
-The precise behaviour of the tape-end allowance remains an outstanding technical clarification.
+Recorder profiles and transition-delay settings are not part of this V1 workflow.
 
 ## 5.6 Crossfade and gapless
 
@@ -247,11 +227,7 @@ Crossfade must never be used during CRA.
 - Restore normal crossfade behaviour after CRA ends or is aborted.
 - Do not overwrite saved user preferences.
 
-Gapless must not bypass cassette-side boundaries.
-
-- Temporarily disable gapless where necessary.
-- Preserve the original gapless setting.
-- Restore it after CRA ends or is aborted.
+No CRA gapless toggle or separate gapless mode is included in V1. Existing gapless behavior must not start a track beyond the current side boundary. Do not alter the user's saved gapless preference.
 
 ## 5.7 Interruption
 
@@ -598,7 +574,9 @@ Do not modify saved user settings.
 
 ---
 
-# 10. Gapless investigation
+# 10. Gapless boundary investigation (not a V1 feature)
+
+There is no user-facing CRA gapless toggle in V1. This investigation is retained only to ensure existing engine behavior cannot cross the Side A or Side B boundary.
 
 The audio engine has:
 
@@ -626,8 +604,8 @@ However, the complete effects of disabling gapless during active playback have n
 
 - Inspect `audio_set_gapless()` and `audio_get_gapless()`.
 - Check whether changing gapless while audio is active is safe.
-- Confirm that disabling it prevents an automatic next-track transition from bypassing the CRA boundary.
-- Confirm restoration does not cause a playback interruption or state inconsistency.
+- Determine how the engine's existing gapless behavior interacts with the CRA side boundary.
+- Do not add a CRA gapless toggle or change the saved user preference.
 
 Do not assume that disabling gapless alone solves all boundary-control issues. The track-completion interception remains necessary.
 
@@ -722,7 +700,7 @@ Owns:
 - Cassette configuration.
 - Track allocation.
 - Recorder profiles.
-- Transition timing.
+- Session lifecycle and side-boundary state.
 - Session lifecycle.
 
 ### CRA scan
@@ -742,7 +720,7 @@ Owns:
 - Queue snapshot and restoration.
 - Track completion interception.
 - Side-boundary pause and resume.
-- Temporary crossfade/gapless overrides.
+- Crossfade suppression and side-boundary protection.
 
 ### CRA UI
 
@@ -780,18 +758,14 @@ READY
   v
 PLAYING_SIDE_A
   |
-  +---- Manual boundary ----> WAITING_FOR_MANUAL_FLIP
-  |                                  |
-  |                                  v
-  |                           SIDE_B_START_DELAY
-  |                                  |
-  |                                  v
-  |                            PLAYING_SIDE_B
-  |
-  +---- Auto boundary ------> WAITING_FOR_AUTO_REVERSE
-                                     |
-                                     v
-                              PLAYING_SIDE_B
+  +---- Side A final track ends ----> WAITING_FOR_FLIP
+                                             |
+                                   dedicated Continue command
+                                             |
+                                             v
+                                      PLAYING_SIDE_B
+
+WAITING_FOR_FLIP has no timeout and cannot be exited by normal Play/Pause.
                                      |
                                      v
                                   COMPLETE
@@ -852,15 +826,13 @@ The audio pause function and the UI playback-status update may be separate respo
 
 The implementation must ensure both audio and player state are consistent.
 
-## 14.5 Tape-end allowance
+## 14.5 Timing allowances
 
-Its precise purpose and timing need confirmation before implementation.
-
-Do not combine it with the manual flip or automatic reverse allowance merely because all three currently default to eight seconds.
+Tape-end, Side B start, and automatic-reverse allowances are not part of the revised V1 workflow and must not be implemented.
 
 ## 14.6 Audio settings restoration
 
-Crossfade and gapless settings must be restored on every exit path:
+Crossfade settings must be restored on every exit path. V1 does not change the saved gapless preference:
 
 - Normal completion.
 - User abort.
@@ -887,14 +859,9 @@ This is the immediate next action.
 
 Determine which functions must be called to pause audio and keep the player UI/device state consistent.
 
-## Step 2 — Inspect gapless setter behaviour
+## Step 2 — Confirm gapless boundary behavior
 
-Read the implementations of:
-
-- `audio_set_gapless()`
-- `audio_get_gapless()`
-
-Determine whether temporary disabling is safe during an active session.
+Inspect the existing gapless paths only as needed to ensure no next-side track can start before CRA authorizes it. Do not add a gapless toggle or modify the saved preference.
 
 ## Step 3 — Inspect build integration
 
@@ -911,7 +878,7 @@ Before writing substantial code, decide:
 - Queue snapshot representation.
 - Supported queue types.
 - Safe track-completion interception.
-- Temporary crossfade/gapless override mechanism.
+- Temporary crossfade suppression and guaranteed side-boundary interception.
 - Common cleanup routine.
 
 ## Step 5 — Implement allocation independently
@@ -955,7 +922,7 @@ Test on the actual TempoTec V1 before treating the implementation as complete.
 - Do not silently discard source tracks.
 - Do not split tracks.
 - Do not use crossfade during CRA.
-- Do not let gapless bypass cassette-side boundaries.
+- Do not let existing gapless behavior bypass cassette-side boundaries.
 - Do not overwrite persistent playback preferences with temporary CRA settings.
 - Do not flatten library-backed queues into ordinary path lists.
 - Do not claim full queue restoration until it has been tested.
@@ -980,7 +947,7 @@ Test on the actual TempoTec V1 before treating the implementation as complete.
 | Queue persistence investigated | Partial |
 | Track completion handler identified | Complete |
 | Crossfade implementation investigated | Partial |
-| Gapless implementation investigated | Partial |
+| Existing gapless boundary behavior | To verify |
 | Streaming path detection investigated | Partial |
 | Pause/resume implementation | Not yet inspected |
 | CRA source files | Not created |
