@@ -11,6 +11,7 @@
 #include "src/system/library/listeningstats.h"
 #include "src/system/library/metadata.h"
 #include "src/system/playback/playlist.h"
+#include "src/system/playback/cra_session.h"
 #include "src/system/remote/dlna.h"
 #include "src/system/streaming/jellyfincache.h"
 #include "src/system/streaming/podcast.h"
@@ -39,6 +40,17 @@
 // LVGL/UI thread (same as the rest of player.c today), so no lock needed.
 static song_metadata_t current_metadata;
 static char current_metadata_file[512] = {0};
+
+// CRA owns a private ordered sequence while the ordinary playlist remains
+// untouched. The snapshot is only the loaded track context; queue contents,
+// order and playback mode are never replaced by CRA.
+static cra_session_t cra_session = {.state = CRA_SESSION_IDLE};
+static struct {
+	char file[512];
+	double position;
+	audio_status_t status;
+	bool valid;
+} cra_previous_playback;
 
 // ---------------------------------------------------------------------------
 // "Remember track": where playback was, kept across a power cycle
@@ -872,6 +884,110 @@ void device_state_play_managed_file_paused_at(const char *filepath, double posit
 	}
 	// CRA restoration must not replace or persist the user's playlist queue.
 	load_paused_at_internal(filepath, position >= 0.0 ? position : 0.0, false);
+}
+
+static bool cra_is_active(void) {
+	cra_session_state_t state = cra_session_state(&cra_session);
+	return state != CRA_SESSION_IDLE && state != CRA_SESSION_COMPLETE;
+}
+
+bool device_state_cra_active(void) { return cra_is_active(); }
+
+cra_session_state_t device_state_cra_state(void) { return cra_session_state(&cra_session); }
+
+static void cra_restore_previous_playback(void) {
+	if (cra_previous_playback.valid && cra_previous_playback.file[0]) {
+		if (cra_previous_playback.status == AUDIO_STATUS_PLAYING) {
+			device_state_play_managed_file_at(cra_previous_playback.file, cra_previous_playback.position);
+		} else if (cra_previous_playback.status == AUDIO_STATUS_PAUSED) {
+			device_state_play_managed_file_paused_at(cra_previous_playback.file, cra_previous_playback.position);
+		} else {
+			// A stopped track's normal Play action starts from the beginning.
+			// Loading it paused at zero preserves that user-visible behaviour.
+			device_state_play_managed_file_paused_at(cra_previous_playback.file, 0.0);
+		}
+	} else {
+		audio_stop();
+	}
+	memset(&cra_previous_playback, 0, sizeof(cra_previous_playback));
+}
+
+bool device_state_cra_start(const char *const *paths, size_t track_count, size_t side_a_count) {
+	if (cra_is_active() || radio_is_active() || dlna_owns_playback()) {
+		return false;
+	}
+
+	device_state_t before;
+	device_state_get(&before);
+	cra_previous_playback.valid = !before.live && before.current_file[0] != '\0';
+	cra_previous_playback.status = before.status;
+	cra_previous_playback.position = before.progress_current_secs;
+	if (cra_previous_playback.valid) {
+		snprintf(cra_previous_playback.file, sizeof(cra_previous_playback.file), "%s", before.current_file);
+	} else {
+		cra_previous_playback.file[0] = '\0';
+	}
+
+	char first_path[CRA_SESSION_PATH_MAX];
+	if (cra_session_start(&cra_session, paths, track_count, side_a_count, first_path, sizeof(first_path)) !=
+		CRA_SESSION_START_TRACK) {
+		memset(&cra_previous_playback, 0, sizeof(cra_previous_playback));
+		return false;
+	}
+
+	device_state_invalidate_crossfade();
+	device_state_play_managed_file_at(first_path, 0.0);
+	return true;
+}
+
+bool device_state_cra_continue(void) {
+	char next_path[CRA_SESSION_PATH_MAX];
+	if (cra_session_continue(&cra_session, next_path, sizeof(next_path)) != CRA_SESSION_SIDE_B_STARTED) {
+		return false;
+	}
+	device_state_invalidate_crossfade();
+	device_state_play_managed_file_at(next_path, 0.0);
+	return true;
+}
+
+// Returns true when CRA owned the natural completion and normal queue
+// advancement must not run. The WAITING_FOR_FLIP state remains live until the
+// dedicated Continue action is called.
+bool device_state_cra_track_finished(void) {
+	if (!cra_is_active()) {
+		return false;
+	}
+
+	char next_path[CRA_SESSION_PATH_MAX];
+	cra_session_result_t result = cra_session_track_finished(&cra_session, next_path, sizeof(next_path));
+	switch (result) {
+	case CRA_SESSION_START_TRACK:
+		device_state_invalidate_crossfade();
+		device_state_play_managed_file_at(next_path, 0.0);
+		break;
+	case CRA_SESSION_WAIT_FOR_FLIP:
+		device_state_invalidate_crossfade();
+		// Natural EOF has already stopped the audio engine. Do not issue a
+		// resume or start request while the physical cassette is being flipped.
+		break;
+	case CRA_SESSION_FINISHED:
+		device_state_invalidate_crossfade();
+		cra_restore_previous_playback();
+		break;
+	default:
+		device_state_cra_abort();
+		break;
+	}
+	return true;
+}
+
+void device_state_cra_abort(void) {
+	if (!cra_is_active()) {
+		return;
+	}
+	cra_session_abort(&cra_session);
+	device_state_invalidate_crossfade();
+	cra_restore_previous_playback();
 }
 
 // The boot-time "remember track" restore: the same folder queue and metadata a
