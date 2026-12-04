@@ -10,6 +10,10 @@ on:
       - 'sonix-player/src/system/playback/cra*.h'
       - 'sonix-player/tests/test_cra*.c'
       - 'sonix-player/tests/Makefile'
+      - 'sonix-player/src/system/playback/device_state.c'
+      - 'sonix-player/src/system/playback/device_state.h'
+      - 'sonix-player/src/gui/nowplaying/player.c'
+      - 'sonix-packer/assets/V1/usr/resource/sonix/language/*.ini'
   pull_request:
     paths:
       - '.github/workflows/cra-host-tests.yml'
@@ -30,3 +34,11 @@ jobs:
       - name: Run CRA allocation and session tests
         working-directory: sonix-player/tests
         run: make cra
+      - name: Verify flip-prompt translations in every shipped language
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in sonix-packer/assets/V1/usr/resource/sonix/language/*.ini; do
+            grep -q '^cra_side_a_complete = ' "$file"
+            grep -q '^cra_flip_prompt = ' "$file"
+          done
