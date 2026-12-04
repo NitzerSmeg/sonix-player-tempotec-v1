@@ -44,6 +44,7 @@ static void test_continue_only_at_boundary(void) {
 static void test_validation_and_reuse(void) {
 	const char *bad_paths[] = {"A1", ""};
 	const char *good_paths[] = {"A1", "B1"};
+	const char *rollback_paths[] = {"A1", "A2", "B1"};
 	cra_session_t session;
 	char tiny[1];
 	char path[CRA_SESSION_PATH_MAX];
@@ -51,12 +52,12 @@ static void test_validation_and_reuse(void) {
 	assert(cra_session_start(&session, bad_paths, 2, 1, path, sizeof(path)) == CRA_SESSION_ERROR);
 	assert(cra_session_start(&session, good_paths, 2, 1, tiny, sizeof(tiny)) == CRA_SESSION_ERROR);
 	assert(cra_session_state(&session) == CRA_SESSION_IDLE);
-	assert(cra_session_start(&session, good_paths, 2, 1, path, sizeof(path)) == CRA_SESSION_START_TRACK);
+	assert(cra_session_start(&session, rollback_paths, 3, 2, path, sizeof(path)) == CRA_SESSION_START_TRACK);
 	assert(cra_session_start(&session, good_paths, 2, 1, path, sizeof(path)) == CRA_SESSION_ERROR);
 	assert(cra_session_track_finished(&session, tiny, sizeof(tiny)) == CRA_SESSION_ERROR);
 	assert(cra_session_current_index(&session) == 0);
 	assert(cra_session_track_finished(&session, path, sizeof(path)) == CRA_SESSION_START_TRACK);
-	assert(strcmp(path, "B1") == 0);
+	assert(strcmp(path, "A2") == 0);
 	cra_session_abort(&session);
 	assert(cra_session_start(&session, good_paths, 2, 1, path, sizeof(path)) == CRA_SESSION_START_TRACK);
 	cra_session_destroy(&session);
