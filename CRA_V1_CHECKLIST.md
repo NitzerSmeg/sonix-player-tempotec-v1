@@ -170,7 +170,6 @@
 - [ ] Provide album and playlist selection.
 - [ ] Provide cassette preset selection.
 - [ ] Provide custom cassette duration entry.
-- [ ] Provide recorder-profile selection.
 - [ ] Provide scan results.
 - [ ] Provide manual duration correction for eligible tracks.
 - [ ] Provide a clear Side A / Side B allocation view.
@@ -179,8 +178,8 @@
 - [ ] Display current track and side during recording.
 - [ ] Display progress through the current side.
 - [ ] Display a clear manual flip prompt.
-- [ ] Display automatic reverse waiting status.
-- [ ] Provide Continue and Abort controls when appropriate.
+- [ ] Provide a dedicated Continue control for the Side A flip prompt.
+- [ ] Provide Continue and Abort controls for interruption recovery when appropriate.
 - [ ] Provide clear completion and error messages.
 - [ ] Keep controls readable and usable on the small screen.
 
@@ -304,10 +303,9 @@ These are not V1 acceptance requirements.
 These items must be resolved during implementation rather than assumed:
 
 1. **Queue restoration:** Determine which existing queue types can be snapshotted and restored safely, especially library-backed and streaming queues.
-2. **Tape-end allowance:** Confirm its exact timing semantics and how it interacts with the planned track allocation and recorder workflow.
 3. **Playback boundary control:** Confirm the safest way to pause at a track completion without allowing gapless or crossfade behaviour to start the next track.
 4. **Temporary playback settings:** Implement temporary CRA overrides without changing persistent user preferences.
 
 ---
 
-**V1 completion rule:** CRA V1 is ready only when it can scan, allocate, and play a supported album or playlist across cassette sides without splitting or silently omitting tracks, while respecting the selected transition mode and restoring normal player behaviour afterwards.
+**V1 completion rule:** CRA V1 is ready only when it can scan, allocate, and play a supported album or playlist across cassette sides without splitting or silently omitting tracks, while respecting the manual cassette-flip workflow and restoring normal player behaviour afterwards.
