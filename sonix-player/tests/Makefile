@@ -2201,3 +2201,12 @@ browser-grid-ui: $(BUILD)/test_browser_grid
 $(BUILD)/test_browser_grid: $(BROWSER_GRID_UI_OBJ)
 	$(CC) -o $@ $^ $(LDFLAGS) $(LDLIBS)
 -include $(BROWSER_GRID_UI_OBJ:.o=.d)
+
+# CRA cassette-side allocation tests: pure logic, no LVGL or audio dependencies.
+.PHONY: cra
+cra: $(BUILD)/test_cra
+	$(BUILD)/test_cra
+
+$(BUILD)/test_cra: test_cra.c $(ROOT)/src/system/playback/cra.c $(ROOT)/src/system/playback/cra.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_cra.c $(ROOT)/src/system/playback/cra.c $(LDFLAGS) $(LDLIBS)
