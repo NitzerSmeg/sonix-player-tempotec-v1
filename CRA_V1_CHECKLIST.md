@@ -23,11 +23,11 @@
 
 ## 2. Core CRA module
 
-- [ ] Create a dedicated CRA module.
+- [x] Create a dedicated CRA module.
 - [ ] Define a clear CRA session state.
 - [ ] Define cassette configuration and capacity data.
 - [ ] Define track-list and track-duration data structures.
-- [ ] Define side allocation results.
+- [x] Define side allocation results.
 - [ ] Define the manual Side A flip-wait state.
 - [ ] Define scan results and error reporting.
 - [ ] Define start, pause, dedicated Continue, abort, and completion operations.
@@ -64,12 +64,12 @@
 
 ## 5. Track allocation
 
-- [ ] Preserve the original track order.
-- [ ] Never split a track between cassette sides.
-- [ ] Find a contiguous split between tracks.
-- [ ] Require both sides to fit within their respective capacities.
-- [ ] Select the valid split with the smallest difference between side durations.
-- [ ] Report when no valid split exists.
+- [x] Preserve the original track order.
+- [x] Never split a track between cassette sides.
+- [x] Find a contiguous split between tracks.
+- [x] Require both sides to fit within their respective capacities.
+- [x] Select the valid split with the smallest difference between side durations.
+- [x] Report when no valid split exists.
 - [ ] Display the tracks assigned to Side A.
 - [ ] Display the tracks assigned to Side B.
 - [ ] Display each side's planned duration.
@@ -284,7 +284,7 @@ These are not V1 acceptance requirements.
 ## 17. Release readiness
 
 - [ ] All V1 acceptance requirements are implemented.
-- [ ] All critical allocation tests pass.
+- [x] Core contiguous-allocation unit tests pass (host compiler); full suite and device validation remain pending.
 - [ ] All critical playback-boundary tests pass.
 - [ ] Queue and playback restoration limitations are documented.
 - [ ] No known issue can silently omit a track.
