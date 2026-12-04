@@ -28,10 +28,9 @@
 - [ ] Define cassette configuration and capacity data.
 - [ ] Define track-list and track-duration data structures.
 - [ ] Define side allocation results.
-- [ ] Define recorder profile data.
-- [ ] Define transition-mode settings.
+- [ ] Define the manual Side A flip-wait state.
 - [ ] Define scan results and error reporting.
-- [ ] Define start, pause, continue, abort, and completion operations.
+- [ ] Define start, pause, dedicated Continue, abort, and completion operations.
 - [ ] Ensure CRA can be inactive without changing normal playback behaviour.
 
 ## 3. Supported source material
@@ -94,50 +93,16 @@
 - [ ] Do not invoke Deep Verification in V1.
 - [ ] Do not silently skip failed tracks.
 
-## 7. Recorder profiles
+## 7. Side transition
 
-- [ ] Create a recorder-profile data structure.
-- [ ] Allow the user to create and name profiles.
-- [ ] Allow the user to select a transition mode for each profile.
-- [ ] Store tape-end allowance.
-- [ ] Store manual Side B start allowance.
-- [ ] Store automatic reverse allowance.
-- [ ] Provide sensible initial defaults of 8 seconds for each allowance.
-- [ ] Allow the user to edit each allowance independently.
-- [ ] Save profiles persistently.
-- [ ] Load the selected profile when configuring a CRA session.
-- [ ] Avoid changing a profile when merely changing settings for a one-off session, unless explicitly requested.
-
-## 8. Transition modes
-
-### 8.1 Manual flip
-
-- [ ] Finish Side A.
-- [ ] Pause CRA playback at the side boundary.
-- [ ] Display a clear instruction to flip the cassette.
-- [ ] Wait for the user to press Continue.
-- [ ] Apply the configured Side B start allowance after Continue.
-- [ ] Resume Side B after the allowance.
-- [ ] Do not use a fixed flip countdown.
-- [ ] Do not start Side B automatically before user confirmation.
-
-### 8.2 Automatic reverse
-
-- [ ] Start CRA playback and the recorder together.
-- [ ] Finish Side A at the planned boundary.
-- [ ] Pause CRA playback.
-- [ ] Allow the recorder to perform its automatic reverse operation.
-- [ ] Measure the configured reverse allowance from the beginning of the CRA pause.
-- [ ] Resume Side B after the allowance.
-- [ ] Make the reverse allowance independently configurable.
-- [ ] Do not assume the device can detect the recorder's physical reverse operation.
-
-### 8.3 Tape-end allowance
-
-- [ ] Implement a separately configurable tape-end allowance.
-- [ ] Use 8 seconds as the initial default.
-- [ ] Keep it independent of manual flip and automatic reverse allowances.
-- [ ] Confirm its precise playback timing and intended effect during implementation before finalising the behaviour.
+- [ ] Use manual cassette flipping only in V1.
+- [ ] Stop after the final Side A track completes.
+- [ ] Display a persistent “SIDE A COMPLETE — FLIP TAPE” prompt.
+- [ ] Wait indefinitely for the user to physically flip the cassette.
+- [ ] Require a dedicated Continue command to start Side B.
+- [ ] Start at the first Side B track after Continue.
+- [ ] Ensure normal Play/Pause cannot bypass the flip prompt.
+- [ ] Do not implement automatic reverse, countdowns, timed allowances, or automatic resume.
 
 ## 9. Playback integration
 
@@ -185,9 +150,6 @@
 ### Gapless
 
 - [ ] Prevent gapless playback from bypassing CRA side boundaries.
-- [ ] Temporarily disable gapless where necessary.
-- [ ] Preserve the user's original gapless setting.
-- [ ] Restore the original setting when CRA ends or is aborted.
 - [ ] Verify that a track cannot automatically begin beyond a cassette-side boundary.
 
 ## 12. Session interruption
@@ -229,7 +191,6 @@
 - [ ] Display a completion message.
 - [ ] Remove temporary CRA playback restrictions.
 - [ ] Restore crossfade settings.
-- [ ] Restore gapless settings.
 - [ ] Restore the original playback context where supported.
 - [ ] Ensure no CRA state remains active after completion.
 - [ ] Apply the same cleanup requirements when the user aborts.
@@ -267,8 +228,6 @@
 - [ ] Test normal playback through Side A.
 - [ ] Test the Side A boundary.
 - [ ] Test manual flip and Continue.
-- [ ] Test manual Side B start allowance.
-- [ ] Test automatic reverse allowance.
 - [ ] Test the Side B boundary.
 - [ ] Test final session completion.
 - [ ] Test unexpected playback interruption.
@@ -276,7 +235,7 @@
 - [ ] Test Abort during Side A.
 - [ ] Test Abort during the side transition.
 - [ ] Test Abort during Side B.
-- [ ] Verify gapless cannot bypass a boundary.
+- [ ] Verify existing gapless behavior cannot bypass a side boundary.
 - [ ] Verify crossfade cannot overlap a boundary.
 
 ### Restoration tests
@@ -287,7 +246,6 @@
 - [ ] Test restoration of current track and position.
 - [ ] Test restoration of playback mode.
 - [ ] Test crossfade preference restoration.
-- [ ] Test gapless preference restoration.
 - [ ] Test normal playback after CRA completion.
 - [ ] Test normal playback after CRA abort.
 - [ ] Document unsupported queue types and expected behaviour.
@@ -300,7 +258,6 @@
 - [ ] Verify playback stability.
 - [ ] Verify Side A and Side B transitions.
 - [ ] Verify manual flip workflow.
-- [ ] Verify automatic reverse workflow.
 - [ ] Verify no unexpected track overlap.
 - [ ] Verify no unintended track omissions.
 - [ ] Verify cleanup after completion and abort.
@@ -321,7 +278,7 @@ The following are deliberately deferred:
 - [ ] A separate playback engine.
 - [ ] Direct recorder hardware control.
 - [ ] Physical tape-position detection.
-- [ ] Automatic detection of recorder reverse completion.
+- [ ] Automatic reverse, countdowns, timed transition allowances, and automatic resume are excluded from V1.
 
 These are not V1 acceptance requirements.
 
@@ -333,7 +290,7 @@ These are not V1 acceptance requirements.
 - [ ] Queue and playback restoration limitations are documented.
 - [ ] No known issue can silently omit a track.
 - [ ] No known issue can bypass a cassette-side boundary.
-- [ ] Crossfade and gapless settings are restored correctly.
+- [ ] Crossfade is restored correctly; the saved gapless preference is left unchanged.
 - [ ] The firmware builds successfully.
 - [ ] The plugin is tested on the actual TempoTec V1.
 - [ ] Build and installation instructions are documented.
