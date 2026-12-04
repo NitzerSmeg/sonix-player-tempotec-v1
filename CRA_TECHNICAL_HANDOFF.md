@@ -955,10 +955,11 @@ Test on the actual TempoTec V1 before treating the implementation as complete.
 | CRA source files | Allocation and session headers/sources added |
 | CRA allocation code | Implemented; host CI verification pending |
 | CRA Fast Scan | Not implemented |
-| CRA session state machine | Implemented independently; playback integration pending |
-| CRA UI | Not implemented |
-| CRA allocation/session tests | Added; GitHub Actions verification pending |
-| Queue-preserving managed playback entry point | Added; not yet integrated into a live CRA session |
+| CRA session state machine | Implemented and connected to device_state natural-completion handling |
+| CRA flip prompt and dedicated Continue transport control | Added to Now Playing; full device layout validation pending |
+| CRA session launch/configuration UI | Not implemented |
+| CRA allocation/session tests | GitHub Actions run #5 passed |
+| Queue-preserving managed playback entry points | Added and used by CRA session controller for track starts and context restoration |
 | CRA firmware build | Not run |
 
 ---
@@ -1016,7 +1017,7 @@ Continue with one action at a time, using single-line PowerShell commands.
 
 The CRA V1 specification, technical handoff, and implementation checklist have been updated on `cra-integration` to reflect the user's revised manual-flip scope. The revised scope takes precedence over older requirements.
 
-Continue with small, independently testable implementation steps. Before enabling CRA playback, guard normal auto-advance, crossfade handoff, Next/Previous and Play/Pause while CRA owns the session. Implement restoration of the original track, position and status on abort/completion.
+Continue with small, independently testable implementation steps. The playback controller and flip-wait UI are in place but have not yet been compiled as part of the full firmware. Verify the MIPS firmware build and inspect the live-device behavior before treating this integration as complete. Then implement source selection and Fast Scan.
 
 ---
 
