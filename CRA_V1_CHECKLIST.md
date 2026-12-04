@@ -290,7 +290,7 @@ These are not V1 acceptance requirements.
 ## 17. Release readiness
 
 - [ ] All V1 acceptance requirements are implemented.
-- [ ] Allocation and session host tests pass in GitHub Actions (run pending).
+- [x] Allocation and session host tests pass in GitHub Actions.
 - [ ] All critical playback-boundary tests pass.
 - [ ] Queue and playback restoration limitations are documented.
 - [ ] No known issue can silently omit a track.
