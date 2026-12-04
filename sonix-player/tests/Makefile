@@ -2208,7 +2208,7 @@ $(BUILD)/test_cra_session: test_cra_session.c $(ROOT)/src/system/playback/cra_se
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_cra_session.c $(ROOT)/src/system/playback/cra_session.c $(LDFLAGS) $(LDLIBS)
 
 # CRA cassette-side allocation tests: pure logic, no LVGL or audio dependencies.
-.PHONY: cra cra-session
+.PHONY: cra
 cra: $(BUILD)/test_cra $(BUILD)/test_cra_session
 	$(BUILD)/test_cra
 	$(BUILD)/test_cra_session
