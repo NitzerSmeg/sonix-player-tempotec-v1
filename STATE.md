@@ -2,7 +2,7 @@
 
 - **Last updated:** 2026-12-04
 - **Repository / branch:** NitzerSmeg/sonix-player-tempotec-v1 / `cra-integration`
-- **Baseline commit:** `bbf5900520eeb473d839d7e4a3ea2177c92342ef`
+- **Baseline commit:** `2ae4f80a15c85aa0df64082a876a4601317f84e7`
 - **Current milestone:** M1 — Safe playback foundation
 - **Milestone status:** In progress
 
