@@ -660,17 +660,20 @@ Podcast and Subsonic download behaviour has not yet been fully specified. Check 
 
 The following is a suggested starting architecture. Names are provisional and should be checked against existing project naming conventions.
 
-Potential new files:
+Implemented playback-core files (current paths):
 
 ```text
-src/system/cra/cra.c
-src/system/cra/cra.h
-src/system/cra/cra_types.h
-src/system/cra/cra_scan.c
-src/system/cra/cra_allocation.c
-src/system/cra/cra_profiles.c
-src/system/cra/cra_session.c
+src/system/playback/cra.h
+src/system/playback/cra.c
+src/system/playback/cra_session.h
+src/system/playback/cra_session.c
+src/system/playback/device_state.h   (managed playback declaration)
+src/system/playback/device_state.c   (managed playback implementation)
+tests/test_cra.c
+tests/test_cra_session.c
 ```
+
+The main Makefile discovers `src/**/*.c` automatically. The host test Makefile has a `cra` target, and `.github/workflows/cra-host-tests.yml` runs those tests on relevant pushes and pull requests.
 
 Potential UI files:
 
@@ -949,12 +952,13 @@ Test on the actual TempoTec V1 before treating the implementation as complete.
 | Existing gapless boundary behavior | To verify |
 | Streaming path detection investigated | Partial |
 | Pause/resume implementation | Inspected: `audio_pause()` immediately reports PAUSED; natural EOF reports STOPPED |
-| CRA source files | Allocation header/source added |
-| CRA allocation code | Implemented; host compile and unit tests passed |
+| CRA source files | Allocation and session headers/sources added |
+| CRA allocation code | Implemented; host CI verification pending |
 | CRA Fast Scan | Not implemented |
-| CRA session manager | Not implemented |
+| CRA session state machine | Implemented independently; playback integration pending |
 | CRA UI | Not implemented |
-| CRA allocation tests | Added and passed with GCC `-Wall -Wextra -Werror` |
+| CRA allocation/session tests | Added; GitHub Actions verification pending |
+| Queue-preserving managed playback entry point | Added; not yet integrated into a live CRA session |
 | CRA firmware build | Not run |
 
 ---
@@ -1006,13 +1010,13 @@ Start by confirming the user is still working in:
 
 Do not ask the user to reclone the repository or recreate the backup.
 
-The immediate next action is to design the CRA session lifecycle and the queue-preserving playback entry point. The allocation module is already in place and its host unit tests pass.
+The CRA allocation module and independent manual-flip session state machine are now in place. A managed playback entry point has also been added to load a CRA path without replacing the playlist or persisting the temporary track as the saved queue position. The host-test workflow is running; confirm its result before relying on the tests.
 
 Continue with one action at a time, using single-line PowerShell commands.
 
 The CRA V1 specification, technical handoff, and implementation checklist have been updated on `cra-integration` to reflect the user's revised manual-flip scope. The revised scope takes precedence over older requirements.
 
-Continue with small, independently testable implementation steps. Do not integrate CRA playback into the player until the queue-preservation and side-boundary controls are designed and verified.
+Continue with small, independently testable implementation steps. Before enabling CRA playback, guard normal auto-advance, crossfade handoff, Next/Previous and Play/Pause while CRA owns the session. Implement restoration of the original track, position and status on abort/completion.
 
 ---
 
