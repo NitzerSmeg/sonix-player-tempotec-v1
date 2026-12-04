@@ -107,6 +107,7 @@ cra_session_result_t cra_session_track_finished(cra_session_t *session,
 
 	session->current_index++;
 	if (!copy_current_path(session, path_out, path_out_size)) {
+		session->current_index--;
 		return CRA_SESSION_ERROR;
 	}
 	return CRA_SESSION_START_TRACK;
