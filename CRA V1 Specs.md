@@ -260,7 +260,6 @@ The UI must support the complete V1 workflow:
 
 1. Select an album or playlist.
 2. Select a cassette preset or custom duration.
-3. Select a recorder profile.
 4. Confirm the manual-flip workflow.
 5. Run Fast Scan.
 6. Resolve eligible unknown durations.
@@ -273,7 +272,6 @@ The interface must make the following information clear:
 
 - Selected source.
 - Selected cassette format.
-- Selected recorder.
 - Manual-flip workflow.
 - Side A track allocation and duration.
 - Side B track allocation and duration.
@@ -350,7 +348,7 @@ CRA V1 is considered functionally complete only when all the following have been
 - [ ] The plan recalculates correctly after manual duration entry.
 - [ ] Scan results do not claim full integrity verification.
 
-### Recorder profiles and transitions
+### Manual cassette flip
 
 - [ ] Manual cassette flip is the only V1 transition mode.
 - [ ] The Side A completion prompt remains visible indefinitely.
