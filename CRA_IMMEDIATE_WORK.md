@@ -2,8 +2,8 @@
 
 **Project:** Cassette Recording Assistant (CRA) — V1  
 **Branch:** `cra-integration`  
-**Last updated:** 2026-12-04  
-**Baseline commit:** `bf014493ceb0b0257dfc68992fd792c593f01fd3`
+**Last updated:** 2026-12-04 11:36:14 AM PST (America/Los_Angeles)  
+**Baseline commit:** `ec7e19aee0d6ad6e5354fe3aa35f15119ea27ad4`
 
 > This is the short, current work pointer. It identifies only the next immediate tasks and why they matter to the approved V1 scope. It does not define or change requirements. The authoritative scope, workflow and acceptance criteria remain in the [CRA V1 Technical Handoff](CRA_TECHNICAL_HANDOFF_V1.md).
 
