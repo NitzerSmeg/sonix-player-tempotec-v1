@@ -55,6 +55,7 @@ void device_state_play_file_at(const char *filepath, double position);
 // Starts a managed external sequence item without replacing, advancing, or
 // persisting the user's playlist queue. Intended for CRA's private track order.
 void device_state_play_managed_file_at(const char *filepath, double position);
+void device_state_play_managed_file_paused_at(const char *filepath, double position);
 void device_state_restore_file(const char *filepath, double position); // paused, at position
 
 // Writes the queue down now, because something other than a track change moved
