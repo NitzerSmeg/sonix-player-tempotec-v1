@@ -837,9 +837,9 @@ void device_state_play_managed_file_at(const char *filepath, double position) {
 
 static void load_and_play(const char *filepath) { load_and_play_at(filepath, -1.0); }
 
-// The same without starting: the track comes up paused at its beginning, and
-// play starts it. The queue is left as it is.
-static void load_paused(const char *filepath) {
+// Load a file without changing the queue, optionally persisting the queue
+// position for the ordinary boot-restore path.
+static void load_paused_at_internal(const char *filepath, double position, bool persist_queue) {
 	scrub_cancel();
 	radio_clear();
 
@@ -851,13 +851,27 @@ static void load_paused(const char *filepath) {
 	apply_track_normalization(current_metadata_file, &current_metadata);
 	apply_track_speed();
 
-	audio_play_paused(current_metadata_file, 0);
+	audio_play_paused(current_metadata_file, position);
 	audiobook_suppress_rewind_once();
 
 	interrupted_file[0] = '\0';
 	interrupted_pos = -1.0;
 
-	queue_persist();
+	if (persist_queue) {
+		queue_persist();
+	}
+}
+
+static void load_paused(const char *filepath) {
+	load_paused_at_internal(filepath, 0.0, true);
+}
+
+void device_state_play_managed_file_paused_at(const char *filepath, double position) {
+	if (!filepath || !filepath[0]) {
+		return;
+	}
+	// CRA restoration must not replace or persist the user's playlist queue.
+	load_paused_at_internal(filepath, position >= 0.0 ? position : 0.0, false);
 }
 
 // The boot-time "remember track" restore: the same folder queue and metadata a
