@@ -1,12 +1,11 @@
-# TASK.md — Audit CRA Playback-Context Preservation
+# TASK.md — Audit CRA Crossfade, Gapless and Transport Boundaries
 
 - **Milestone:** M1 — Safe playback foundation
-- **Objective:** Trace CRA start, managed track changes, Continue, completion and abort. Verify whether the ordinary queue (type, order, current item/index and persisted state) remains intact, what playback state is restored, and which contexts are safe or must be rejected. Record evidence and gaps in TECHNICAL_HANDOFF.md. Inspection/documentation only; no source-code changes.
-- **Inspect:** `CRA_TECHNICAL_HANDOFF_V1.md`; `sonix-player/src/system/playback/device_state.c`, `device_state.h`, `playlist.c`, `playlist.h`, `cra_session.c`, `cra_session.h`; `sonix-player/tests/test_cra_session.c`.
+- **Objective:** Trace runtime crossfade/gapless behavior and every relevant Now Playing transport path during CRA, especially the Side A boundary and flip wait. Determine whether crossfade can start or hand off a track, whether gapless can run past a side boundary, whether ordinary Play/Pause/Next/Previous or other controls can bypass dedicated Continue, and whether temporary audio settings can be safely restored without changing saved preferences. Record source evidence, gaps and a safe recommendation in TECHNICAL_HANDOFF.md. Inspection/documentation only; no source changes.
+- **Inspect:** `CRA_TECHNICAL_HANDOFF_V1.md`; `sonix-player/src/system/playback/device_state.c/.h`; `sonix-player/src/system/playback/cra_session.c/.h`; `sonix-player/src/system/audio/audio.c/.h`; `sonix-player/src/system/audio/crossfade.c/.h`; `sonix-player/src/gui/nowplaying/player.c`.
 - **Change only:** `TECHNICAL_HANDOFF.md`. Do not edit source or retained CRA reference documents.
-- **Must preserve:** V1 behavior; existing playlist and CRA APIs; ordinary queue contents/order and saved queue state. Temporary CRA tracks must not replace or persist as the user's queue.
-- **Relevant decision:** CRA uses the existing Sonix engine and a private ordered track sequence. Do not infer complete restoration from function names.
-- **Out of scope:** Code, refactoring, UI, Fast Scan, scope changes and legacy-document edits.
-- **Done check:** TECHNICAL_HANDOFF.md maps start, track transition, Continue, completion and abort; states exactly what queue/playback context is preserved, persisted or restored; identifies unsupported cases and test gaps; distinguishes source facts from inference and cites paths/symbols. No source or legacy-reference file changes.
+- **Must preserve:** Crossfade enabled state, mode and duration; saved gapless preference; normal playback behavior; Side A hard stop; indefinite flip wait; dedicated Continue as the only Side B start; existing audio-input recorder.
+- **Out of scope:** Code, refactoring, UI changes, new settings, launch flow and Fast Scan.
+- **Done check:** Map relevant runtime setting getters/setters and persistence effects; trace crossfade staging/handoff, gapless transition and transport callbacks; identify any bypass or unverified caller; distinguish source facts from inference and cite symbols/paths. No source or legacy-reference changes.
 
 **Stop rule:** If safe work requires an unauthorised caller, dependant or fact, reply exactly `NEED: <file or fact> because <reason>` and stop.
