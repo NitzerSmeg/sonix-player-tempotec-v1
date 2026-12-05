@@ -1,6 +1,6 @@
 # TASK.md — Preserve Cassette Side on Next/Previous Abort
 
-**Status:** Approved — Work in progress; Checkpoint FIX being addressed  
+**Status:** Completed — Checkpoint ACCEPT (2026-12-04)  
 **Stage:** M1 — Safe playback foundation  
 **Repository:** NitzerSmeg/sonix-player-tempotec-v1  
 **Branch:** `cra-integration`  
@@ -74,4 +74,16 @@ Additional files require returning to Plan.
 
 ## Completion
 
-Stop after implementation and verification report. Work does not self-accept; this deliverable is checkpoint-pending until independently reviewed.
+**Checkpoint: ACCEPT — 2026-12-04**
+
+Independent review accepted the implementation against the approved behavior and done check.
+
+- Initial implementation: `a850e9347f1a144caf3c2e7942a66746ad5a2a63`.
+- Held-button scrub-path fix: `1ec1247a19feedeed3c7221a858336d0d888ffa5`.
+- Reviewed the side capture before common abort cleanup, retained restart intent, successful explicit-start consumption, Side A/Side B start indices, navigation guards, and scrub suppression through release.
+- CRA host-test workflow #47452136635: passed.
+- WASM/Web Emulator workflow #47452136766: passed, including Emscripten compile, streaming-navigation/browser-network checks, bundle packaging and Chrome loader boot test.
+- Emulator tooling step: skipped. No physical TempoTec V1 button/playback test or target-device validation was performed.
+- Non-CRA behavior and unchanged global/saved audio settings were reviewed in the authorised source scope; this does not substitute for physical-device regression testing.
+
+The task is closed. No successor implementation task is authorised; create one only through a fresh Plan session.
