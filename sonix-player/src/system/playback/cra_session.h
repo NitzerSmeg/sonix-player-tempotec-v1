@@ -22,6 +22,11 @@ typedef enum {
 	CRA_SESSION_SIDE_B_STARTED
 } cra_session_result_t;
 
+typedef enum {
+	CRA_SESSION_SIDE_A = 0,
+	CRA_SESSION_SIDE_B
+} cra_session_side_t;
+
 // Owns a private copy of the planned paths. It never changes the player's
 // playlist or queue.
 typedef struct {
@@ -40,6 +45,13 @@ void cra_session_destroy(cra_session_t *session);
 cra_session_result_t cra_session_start(cra_session_t *session, const char *const *paths,
 										size_t track_count, size_t side_a_count,
 										char *path_out, size_t path_out_size);
+
+// Starts explicitly on either side. Side B begins at side_a_count and retains
+// normal Side B completion semantics; it does not replay or auto-transition Side A.
+cra_session_result_t cra_session_start_on_side(cra_session_t *session, const char *const *paths,
+										   size_t track_count, size_t side_a_count,
+										   cra_session_side_t side, char *path_out,
+										   size_t path_out_size);
 
 // Called exactly once when the current CRA track reaches natural EOF.
 // Returns the next track, the persistent flip-wait state, or completion.

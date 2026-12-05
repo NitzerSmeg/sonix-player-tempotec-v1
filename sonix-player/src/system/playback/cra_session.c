@@ -43,11 +43,13 @@ void cra_session_destroy(cra_session_t *session) {
 	session->state = CRA_SESSION_IDLE;
 }
 
-cra_session_result_t cra_session_start(cra_session_t *session, const char *const *paths,
-										size_t track_count, size_t side_a_count,
-										char *path_out, size_t path_out_size) {
+cra_session_result_t cra_session_start_on_side(cra_session_t *session, const char *const *paths,
+										   size_t track_count, size_t side_a_count,
+										   cra_session_side_t side, char *path_out,
+										   size_t path_out_size) {
 	if (!session || !paths || !path_out || path_out_size == 0 || track_count < 2 ||
 		side_a_count == 0 || side_a_count >= track_count ||
+		(side != CRA_SESSION_SIDE_A && side != CRA_SESSION_SIDE_B) ||
 		(session->state != CRA_SESSION_IDLE && session->state != CRA_SESSION_COMPLETE)) {
 		return CRA_SESSION_ERROR;
 	}
@@ -78,14 +80,21 @@ cra_session_result_t cra_session_start(cra_session_t *session, const char *const
 	session->paths = copy;
 	session->track_count = track_count;
 	session->side_a_count = side_a_count;
-	session->current_index = 0;
-	session->state = CRA_SESSION_PLAYING_SIDE_A;
+	session->current_index = side == CRA_SESSION_SIDE_B ? side_a_count : 0;
+	session->state = side == CRA_SESSION_SIDE_B ? CRA_SESSION_PLAYING_SIDE_B : CRA_SESSION_PLAYING_SIDE_A;
 
 	if (!copy_current_path(session, path_out, path_out_size)) {
 		cra_session_destroy(session);
 		return CRA_SESSION_ERROR;
 	}
 	return CRA_SESSION_START_TRACK;
+}
+
+cra_session_result_t cra_session_start(cra_session_t *session, const char *const *paths,
+										size_t track_count, size_t side_a_count,
+										char *path_out, size_t path_out_size) {
+	return cra_session_start_on_side(session, paths, track_count, side_a_count,
+									 CRA_SESSION_SIDE_A, path_out, path_out_size);
 }
 
 cra_session_result_t cra_session_track_finished(cra_session_t *session,

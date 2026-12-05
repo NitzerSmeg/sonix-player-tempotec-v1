@@ -6739,6 +6739,11 @@ static bool live_step(int step) {
 }
 
 void player_screen_prev(void) {
+	if (device_state_cra_abort_for_navigation()) {
+		refresh_now_playing();
+		update_progress();
+		return;
+	}
 	if (live_step(-1)) {
 		return;
 	}
@@ -6771,6 +6776,11 @@ void player_screen_prev(void) {
 }
 
 void player_screen_next(void) {
+	if (device_state_cra_abort_for_navigation()) {
+		refresh_now_playing();
+		update_progress();
+		return;
+	}
 	if (live_step(1)) {
 		return;
 	}
@@ -7054,6 +7064,11 @@ void player_key_play_pause(void) {
 }
 
 void player_key_next(void) {
+	if (device_state_cra_abort_for_navigation()) {
+		refresh_now_playing();
+		update_progress();
+		return;
+	}
 	if (live_step(1)) {
 		return;
 	}
@@ -7086,6 +7101,11 @@ void player_key_next(void) {
 }
 
 void player_key_prev(void) {
+	if (device_state_cra_abort_for_navigation()) {
+		refresh_now_playing();
+		update_progress();
+		return;
+	}
 	if (live_step(-1)) {
 		return;
 	}

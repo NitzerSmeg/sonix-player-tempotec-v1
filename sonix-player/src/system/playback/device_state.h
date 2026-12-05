@@ -64,6 +64,9 @@ bool device_state_cra_start(const char *const *paths, size_t track_count, size_t
 bool device_state_cra_continue(void);
 bool device_state_cra_track_finished(void);
 void device_state_cra_abort(void);
+// Next/Previous abort active CRA and retain the side for the next explicit CRA start.
+// Returns true when CRA was active and the navigation command was consumed.
+bool device_state_cra_abort_for_navigation(void);
 bool device_state_cra_active(void);
 cra_session_state_t device_state_cra_state(void);
 void device_state_restore_file(const char *filepath, double position); // paused, at position

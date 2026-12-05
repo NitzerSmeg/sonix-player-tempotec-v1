@@ -47,6 +47,10 @@ static bool cra_is_active(void);
 // untouched. The snapshot is only the loaded track context; queue contents,
 // order and playback mode are never replaced by CRA.
 static cra_session_t cra_session = {.state = CRA_SESSION_IDLE};
+// Navigation abort keeps the detected side after the session's private paths
+// are released. The next successful explicit CRA start consumes this intent.
+static bool cra_restart_side_pending;
+static cra_session_side_t cra_restart_side = CRA_SESSION_SIDE_A;
 static struct {
 	char file[512];
 	double position;
@@ -943,11 +947,13 @@ bool device_state_cra_start(const char *const *paths, size_t track_count, size_t
 	}
 
 	char first_path[CRA_SESSION_PATH_MAX];
-	if (cra_session_start(&cra_session, paths, track_count, side_a_count, first_path, sizeof(first_path)) !=
-		CRA_SESSION_START_TRACK) {
+	cra_session_side_t start_side = cra_restart_side_pending ? cra_restart_side : CRA_SESSION_SIDE_A;
+	if (cra_session_start_on_side(&cra_session, paths, track_count, side_a_count, start_side,
+								  first_path, sizeof(first_path)) != CRA_SESSION_START_TRACK) {
 		memset(&cra_previous_playback, 0, sizeof(cra_previous_playback));
 		return false;
 	}
+	cra_restart_side_pending = false;
 
 	device_state_invalidate_crossfade();
 	device_state_play_managed_file_at(first_path, 0.0);
@@ -1003,6 +1009,20 @@ void device_state_cra_abort(void) {
 	cra_session_abort(&cra_session);
 	device_state_invalidate_crossfade();
 	cra_restore_previous_playback();
+}
+
+bool device_state_cra_abort_for_navigation(void) {
+	if (!cra_is_active()) {
+		return false;
+	}
+
+	// WAITING_FOR_FLIP is still the Side A session: the user has not pressed
+	// Continue, so a navigation abort must preserve Side A.
+	cra_session_state_t state = cra_session_state(&cra_session);
+	cra_restart_side = state == CRA_SESSION_PLAYING_SIDE_B ? CRA_SESSION_SIDE_B : CRA_SESSION_SIDE_A;
+	cra_restart_side_pending = true;
+	device_state_cra_abort();
+	return true;
 }
 
 // The boot-time "remember track" restore: the same folder queue and metadata a
@@ -1701,8 +1721,8 @@ static void playlist_resync_to_current(void) {
 }
 
 bool device_state_next(char *out_path, size_t out_size) {
-	if (cra_is_active()) {
-		device_state_cra_abort();
+	if (device_state_cra_abort_for_navigation()) {
+		return true;
 	}
 	char path[512];
 	playlist_resync_to_current();
@@ -1732,8 +1752,8 @@ bool device_state_next(char *out_path, size_t out_size) {
 }
 
 bool device_state_prev(char *out_path, size_t out_size) {
-	if (cra_is_active()) {
-		device_state_cra_abort();
+	if (device_state_cra_abort_for_navigation()) {
+		return true;
 	}
 	char path[512];
 	playlist_resync_to_current();

@@ -1,13 +1,75 @@
-# TASK.md — No Active Task
+# TASK.md — Preserve Cassette Side on Next/Previous Abort
 
-**Status:** No active Work task. The previous inspection/documentation task, “Audit CRA Crossfade, Gapless and Transport Boundaries,” was independently checkpointed ACCEPT and closed.
+**Status:** Approved — Work in progress; checkpoint pending  
+**Stage:** M1 — Safe playback foundation  
+**Repository:** NitzerSmeg/sonix-player-tempotec-v1  
+**Branch:** `cra-integration`  
+**Approved baseline:** `87f1f8aebc2692c1cffa5ea00df53612ea4dbcba`
 
-- **Accepted deliverable:** `TECHNICAL_HANDOFF.md`
-- **Accepted commit:** `bbf5900520eeb473d839d7e4a3ea2177c92342ef`
-- **Progress record:** [PROJECT_CHECKLIST.md](PROJECT_CHECKLIST.md)
-- **Current position:** M1 — Safe playback foundation remains in progress.
-- **Next stage:** Start a fresh Plan session using the current `PROJECT.md`, `STATE.md`, this file, `AGENTS.md`, and the relevant sections of `CRA_TECHNICAL_HANDOFF_V1.md` and `TECHNICAL_HANDOFF.md`.
+## Objective
 
-The Plan session should define the next smallest bounded task. It must resolve or explicitly isolate the unspecified restart point for Next/Previous aborts (the cassette side active at key detection must be preserved). It should also consider the separate CRA-local crossfade/pending-handoff race. Do not bundle unrelated fixes merely to clear both findings.
+Make Next and Previous during active CRA abort the CRA session without ordinary queue navigation or seeking, while preserving the cassette side active when the command is detected. After manual cassette re-setup, the next explicit CRA start begins at the first allocated track of that preserved side.
 
-**No implementation is authorised by this placeholder.** A proposed task from Plan must be reviewed/approved under the project rules before a Work session begins. Do not repeat the completed audit or modify source in the absence of a new approved TASK.md.
+## Approved behavior
+
+1. Next and Previous during active CRA are abort commands, not track-navigation or seek commands.
+2. Capture the active side before destroying the CRA session. `WAITING_FOR_FLIP` is Side A.
+3. Run the common CRA abort cleanup and restore the pre-CRA ordinary playback context.
+4. Retain the side as restart intent independently of the destroyed session.
+5. Require manual cassette re-setup and a new explicit CRA start.
+6. The next successful explicit CRA start consumes the pending intent and starts at the first allocated track of that side: index 0 for Side A, or `side_a_count` for Side B.
+7. Do not automatically restart CRA, advance the ordinary queue, seek, or switch sides.
+8. If a new CRA start fails, retain the pending side intent for a later successful explicit start.
+
+## Authorised files
+
+- `sonix-player/src/system/playback/device_state.c`
+- `sonix-player/src/system/playback/device_state.h`
+- `sonix-player/src/system/playback/cra_session.c`
+- `sonix-player/src/system/playback/cra_session.h`
+- `sonix-player/src/gui/nowplaying/player.c`
+- `sonix-player/tests/test_cra_session.c`
+
+Additional files require returning to Plan.
+
+## Implementation requirements
+
+- Provide one navigation-abort entry point that captures side before common abort cleanup.
+- Route device-state Next/Previous and player Next/Previous input paths through it before seek, audiobook skip, or queue handling.
+- Add a CRA-session start operation that can explicitly start at Side A or the first allocated Side B track while retaining normal EOF and completion behavior.
+- Keep non-CRA Next, Previous, Previous-to-seek, and seek behavior unchanged.
+- Preserve playback-context restoration, saved preferences and global runtime audio settings.
+- Leave the audio-input recorder untouched.
+
+## Exclusions
+
+- Crossfade pending-handoff race fix (separate M1 task).
+- Gapless changes.
+- Bluetooth, DLNA and SonixLink restrictions.
+- CRA launch/source-selection/preparation UI, Fast Scan or allocation changes.
+- Repeating the accepted playback-context or crossfade/transport audits.
+
+## Done check
+
+1. Next during active Side A aborts without queue advance.
+2. Previous during active Side A aborts without queue advance or seek, including when playback position exceeds three seconds.
+3. Equivalent behavior during Side B.
+4. A command during `WAITING_FOR_FLIP` preserves Side A.
+5. Active side is captured before session cleanup.
+6. Restart intent survives cleanup and is consumed only by the next successful explicit CRA start.
+7. Side A restart begins at its first allocated track; Side B restart begins at index `side_a_count`.
+8. No automatic CRA restart or side transition occurs.
+9. Ordinary playback-context restoration remains intact.
+10. Non-CRA navigation and Previous-to-seek behavior remain unchanged.
+11. Focused session tests cover Side A and Side B starts, natural completion, abort and reuse.
+12. No saved preferences or global runtime audio setting changes.
+
+## Verification
+
+- Run `make cra` in `sonix-player/tests` (or the repository CRA host-test workflow).
+- Report exact files and checks actually run.
+- Do not claim target firmware, emulator or physical-device validation unless performed.
+
+## Completion
+
+Stop after implementation and verification report. Work does not self-accept; this deliverable is checkpoint-pending until independently reviewed.
