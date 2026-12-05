@@ -481,10 +481,30 @@ static char staged_xfade_path[512];
 static int staged_xfade_rg_q15 = 32768;
 static bool xfade_handoff_pending;
 static char xfade_handoff_path[512];
+// CRA owns playback independently of the user's fade preference. Protected by
+// audio_mutex, the same lock that serializes staging and handoff commits.
+static bool cra_crossfade_excluded;
 static void (*xfade_handoff_hook)(void);
+
+void audio_set_cra_crossfade_excluded(bool excluded) {
+	pthread_mutex_lock(&audio_mutex);
+	cra_crossfade_excluded = excluded;
+	if (excluded) {
+		// Gate activation and invalidation are atomic with staging and commits.
+		staged_xfade_path[0] = '\0';
+		staged_xfade_rg_q15 = 32768;
+		xfade_handoff_pending = false;
+		xfade_handoff_path[0] = '\0';
+	}
+	pthread_mutex_unlock(&audio_mutex);
+}
 
 void audio_stage_crossfade_next(const char *filepath, int replaygain_q15) {
 	pthread_mutex_lock(&audio_mutex);
+	if (cra_crossfade_excluded) {
+		pthread_mutex_unlock(&audio_mutex);
+		return;
+	}
 	if (!filepath || !filepath[0]) {
 		staged_xfade_path[0] = '\0';
 		staged_xfade_rg_q15 = 32768;
@@ -501,7 +521,11 @@ void audio_clear_crossfade_next(void) {
 
 bool audio_take_crossfade_handoff(char *out_path, size_t out_size) {
 	pthread_mutex_lock(&audio_mutex);
-	bool pending = xfade_handoff_pending;
+	bool pending = xfade_handoff_pending && !cra_crossfade_excluded;
+	if (cra_crossfade_excluded) {
+		xfade_handoff_pending = false;
+		xfade_handoff_path[0] = '\0';
+	}
 	if (pending) {
 		xfade_handoff_pending = false;
 		if (out_path && out_size > 0) {
@@ -3137,7 +3161,10 @@ static bool xfade_should_allow(double total_secs, bool passthrough, double speed
 	pthread_mutex_lock(&audio_mutex);
 	bool ab_on = ab_loop_armed && ab_loop_live();
 	pthread_mutex_unlock(&audio_mutex);
-	return !ab_on;
+	pthread_mutex_lock(&audio_mutex);
+	bool excluded = cra_crossfade_excluded;
+	pthread_mutex_unlock(&audio_mutex);
+	return !ab_on && !excluded;
 }
 
 static double xfade_effective_span(double total_secs) {
@@ -3167,9 +3194,16 @@ static void xfade_step_mix(xfade_incoming_t *xf, void *out_buf, int frames,
 	char staged[512];
 	int staged_rg = 32768;
 	pthread_mutex_lock(&audio_mutex);
+	bool excluded = cra_crossfade_excluded;
 	snprintf(staged, sizeof(staged), "%s", staged_xfade_path);
 	staged_rg = staged_xfade_rg_q15;
 	pthread_mutex_unlock(&audio_mutex);
+	if (excluded) {
+		if (xf->open) {
+			xfade_close(xf);
+		}
+		return;
+	}
 
 	if (xf->open && (!staged[0] || strcmp(staged, xf->path) != 0)) {
 		xfade_close(xf);
@@ -3266,7 +3300,7 @@ static bool xfade_commit_handoff(xfade_incoming_t *xf) {
 	xf->mix_buf_bytes = 0;
 
 	pthread_mutex_lock(&audio_mutex);
-	if (audio_command == AUDIO_CMD_STOP || play_request) {
+	if (audio_command == AUDIO_CMD_STOP || play_request || cra_crossfade_excluded) {
 		pthread_mutex_unlock(&audio_mutex);
 		xfade_close(xf);
 		return false;
