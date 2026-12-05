@@ -1,6 +1,6 @@
 # TASK.md — Exclude Crossfade and Pending Handoff During CRA
 
-**Status:** Implemented — verification complete; awaiting independent Checkpoint  
+**Status:** FIX — independent Checkpoint found storage-removal gate-release race  
 **Stage:** M1 — Safe playback foundation  
 **Repository:** NitzerSmeg/sonix-player-tempotec-v1  
 **Branch:** `cra-integration`  
@@ -93,6 +93,18 @@ Report exact files changed, the synchronization/lock protocol, tests actually ru
 - WASM/Web Emulator: [run #47459092305](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47459092305) passed Emscripten compilation, browser/network checks, bundle packaging and Chrome firmware-loader boot. Emulator tooling was skipped; loader boot is not playback-behavior validation.
 - No physical TempoTec V1 validation or audio playback test was performed.
 
+## Independent Checkpoint — FIX (2026-12-04)
+
+**Outcome:** FIX. No acceptance is granted.
+
+**Finding:** `device_state_note_storage_gone()` aborts the CRA session, invalidates crossfade staging, and releases `cra_crossfade_excluded` before issuing an audio stop. The function's own contract says it is called just before stopping playback. `audio_stop()` is the operation that sets `AUDIO_CMD_STOP` under `audio_mutex`. Between the early gate release and that stop command, an already-open in-flight crossfade can pass its final commit check and publish a handoff after CRA ownership has been dropped. This violates approved behavior item 8 and Done check 6.
+
+**Required bounded correction:** Keep CRA crossfade exclusion active until the storage-removal path has synchronously established the audio stop command (or an equivalent barrier that makes a later crossfade commit impossible). Preserve the existing storage-removal semantics and do not broaden the task. Add or adjust a focused regression test that covers this ordering if it can be done within the authorised files.
+
+**Evidence reviewed:** Source at implementation tip `d9458596f2af96ab122295fa3028d80ffcaef29a`; `device_state_note_storage_gone()` in `device_state.c`; `audio_stop()` in `audio.c`. CRA host workflow [#47459092468](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47459092468) succeeded. WASM workflow [#47459092305](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47459092305) succeeded; emulator tooling was skipped and Chrome loader boot is not playback validation. No physical-device validation was performed.
+
+**Scope of this Checkpoint:** Source review and CI evidence only. No source code changed in this Checkpoint.
+
 ## Approval gate
 
-Project-owner approval received on 2026-12-04. Work was authorised and is complete. This task is awaiting independent Checkpoint; the implementation worker does not self-accept.
+Project-owner approval received on 2026-12-04. Work was authorised and implemented, but independent Checkpoint returned FIX. Return to Work for the bounded correction; do not start a successor task.
