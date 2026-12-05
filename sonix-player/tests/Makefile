@@ -2209,10 +2209,17 @@ $(BUILD)/test_cra_session: test_cra_session.c $(ROOT)/src/system/playback/cra_se
 
 # CRA cassette-side allocation tests: pure logic, no LVGL or audio dependencies.
 .PHONY: cra
-cra: $(BUILD)/test_cra $(BUILD)/test_cra_session
+cra: $(BUILD)/test_cra $(BUILD)/test_cra_session $(BUILD)/test_cra_crossfade
 	$(BUILD)/test_cra
 	$(BUILD)/test_cra_session
+	$(BUILD)/test_cra_crossfade
 
 $(BUILD)/test_cra: test_cra.c $(ROOT)/src/system/playback/cra.c $(ROOT)/src/system/playback/cra.h
 	@mkdir -p $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ test_cra.c $(ROOT)/src/system/playback/cra.c $(LDFLAGS) $(LDLIBS)
+
+# Exercise the production audio.c gate and final in-flight commit boundary.
+# Unused playback/device sections are discarded by --gc-sections.
+$(BUILD)/test_cra_crossfade: test_cra_crossfade.c $(ROOT)/src/system/audio/audio.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) -I$(ROOT)/webemu $(CFLAGS) -DHOST_BUILD -o $@ test_cra_crossfade.c $(LDFLAGS) $(LDLIBS)
