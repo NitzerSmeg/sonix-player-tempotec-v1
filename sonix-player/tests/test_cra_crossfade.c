@@ -107,6 +107,8 @@ static void test_storage_removal_stops_before_releasing_gate(void) {
 	incoming.frames_consumed = 96;
 	snprintf(incoming.path, sizeof(incoming.path), "%s", "/music/storage-gone-next.flac");
 
+	int previous_command = audio_command;
+
 	// Mirror the production CRA storage-removal ordering: the exclusion stays
 	// active until audio_stop() has published AUDIO_CMD_STOP under audio_mutex.
 	audio_set_cra_crossfade_excluded(true);
@@ -121,6 +123,11 @@ static void test_storage_removal_stops_before_releasing_gate(void) {
 	assert(!incoming.open);
 	assert(!xfade_handoff_pending);
 	assert(xfade_handoff_path[0] == '\0');
+
+	// Keep this test isolated from the following ordinary-mode test.
+	pthread_mutex_lock(&audio_mutex);
+	audio_command = previous_command;
+	pthread_mutex_unlock(&audio_mutex);
 }
 
 static void test_release_restores_ordinary_crossfade(void) {
