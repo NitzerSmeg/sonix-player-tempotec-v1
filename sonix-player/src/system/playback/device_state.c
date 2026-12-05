@@ -576,6 +576,7 @@ void device_state_note_storage_gone(void) {
 		cra_session_abort(&cra_session);
 		memset(&cra_previous_playback, 0, sizeof(cra_previous_playback));
 		device_state_invalidate_crossfade();
+		audio_set_cra_crossfade_excluded(false);
 		return;
 	}
 	interrupted_file[0] = '\0';
@@ -935,6 +936,10 @@ bool device_state_cra_start(const char *const *paths, size_t track_count, size_t
 		return false;
 	}
 
+	// Establish the audio-thread barrier before activating the CRA session or
+	// starting its first managed track.
+	audio_set_cra_crossfade_excluded(true);
+
 	device_state_t before;
 	device_state_get(&before);
 	cra_previous_playback.valid = !before.live && before.current_file[0] != '\0';
@@ -951,6 +956,7 @@ bool device_state_cra_start(const char *const *paths, size_t track_count, size_t
 	if (cra_session_start_on_side(&cra_session, paths, track_count, side_a_count, start_side,
 								  first_path, sizeof(first_path)) != CRA_SESSION_START_TRACK) {
 		memset(&cra_previous_playback, 0, sizeof(cra_previous_playback));
+		audio_set_cra_crossfade_excluded(false);
 		return false;
 	}
 	cra_restart_side_pending = false;
@@ -994,6 +1000,7 @@ bool device_state_cra_track_finished(void) {
 		device_state_invalidate_crossfade();
 		cra_restore_previous_playback();
 		cra_session_destroy(&cra_session); // release the private path list after the session ends
+		audio_set_cra_crossfade_excluded(false);
 		break;
 	default:
 		device_state_cra_abort();
@@ -1009,6 +1016,7 @@ void device_state_cra_abort(void) {
 	cra_session_abort(&cra_session);
 	device_state_invalidate_crossfade();
 	cra_restore_previous_playback();
+	audio_set_cra_crossfade_excluded(false);
 }
 
 bool device_state_cra_abort_for_navigation(void) {
@@ -2236,6 +2244,12 @@ static bool commit_chained_album(const char *wanted_album) {
 static void scrub_cancel(void);
 
 bool device_state_take_crossfade_handoff(void) {
+	// A callback may have been queued before CRA started. Discard it without
+	// touching the ordinary queue, metadata or persistence while CRA owns play.
+	if (cra_is_active()) {
+		audio_take_crossfade_handoff(NULL, 0);
+		return false;
+	}
 	char handed_path[512];
 	if (!audio_take_crossfade_handoff(handed_path, sizeof(handed_path))) {
 		return false;
@@ -2495,6 +2509,10 @@ void device_state_stop(void) {
 		device_state_invalidate_crossfade();
 	}
 	audio_stop();
+	// Stop's cleanup is now queued in the engine; only then release the gate.
+	if (cra_session_state(&cra_session) == CRA_SESSION_IDLE) {
+		audio_set_cra_crossfade_excluded(false);
+	}
 }
 
 void device_state_set_volume(long volume) { set_volume(volume); }
