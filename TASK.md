@@ -1,89 +1,84 @@
-# TASK.md — Preserve Cassette Side on Next/Previous Abort
+# TASK.md — Exclude Crossfade and Pending Handoff During CRA
 
-**Status:** Completed — Checkpoint ACCEPT (2026-12-04)  
+**Status:** Proposed — Plan complete; awaiting project-owner approval  
 **Stage:** M1 — Safe playback foundation  
 **Repository:** NitzerSmeg/sonix-player-tempotec-v1  
 **Branch:** `cra-integration`  
-**Approved baseline:** `87f1f8aebc2692c1cffa5ea00df53612ea4dbcba`
+**Planning baseline:** `201c3aed2435b4556d6c195363be23339cedd9d6`
 
 ## Objective
 
-Make Next and Previous during active CRA abort the CRA session without ordinary queue navigation or seeking, while preserving the cassette side active when the command is detected. After manual cassette re-setup, the next explicit CRA start begins at the first allocated track of that preserved side.
+Enforce the approved V1 rule that crossfade is never used by CRA, and close the race in which an already-committed or in-flight audio-thread crossfade handoff can later be consumed as an ordinary queue transition after CRA takes playback ownership.
 
-## Approved behavior
+The change must be CRA-scoped. It must not modify saved fade preferences, fade mode/duration, or any global runtime audio setting.
 
-1. Next and Previous during active CRA are abort commands, not track-navigation or seek commands.
-2. Capture the active side before destroying the CRA session. `WAITING_FOR_FLIP` is Side A.
-3. Run the common CRA abort cleanup and restore the pre-CRA ordinary playback context.
-4. Retain the side as restart intent independently of the destroyed session.
-5. Require manual cassette re-setup and a new explicit CRA start.
-6. The next successful explicit CRA start consumes the pending intent and starts at the first allocated track of that side: index 0 for Side A, or `side_a_count` for Side B.
-7. Do not automatically restart CRA, advance the ordinary queue, seek, or switch sides.
-8. If a new CRA start fails, retain the pending side intent for a later successful explicit start.
+## Approved behavior and constraints
+
+1. While CRA owns playback—including Side A, flip wait and Side B—no CRA track may be staged for or transitioned by crossfade.
+2. CRA start must establish the exclusion before its first managed track is started.
+3. A staged path and any already-pending ordinary handoff must be invalidated atomically with enabling the exclusion.
+4. An audio-thread crossfade that was opened or is progressing but has not yet committed must not commit a handoff after CRA exclusion takes effect.
+5. A delayed GUI handoff callback after CRA takes ownership must not advance the ordinary queue, replace current metadata, persist a queue change, or otherwise mutate playback ownership.
+6. Attempts to stage crossfade while CRA exclusion is active must be ignored.
+7. Keep exclusion active through `WAITING_FOR_FLIP`; only dedicated Continue starts Side B, and Continue does not release exclusion.
+8. Release exclusion on every CRA exit path, including normal completion, explicit abort, Stop, storage removal, and failed CRA start. Release it only after the CRA-owned session and playback cleanup/restoration are complete.
+9. Preserve ordinary non-CRA crossfade staging, mixing, handoff, queue advancement and persistence behavior.
+10. Do not change saved preferences or global runtime audio settings. Do not call fade-setting APIs to implement the exclusion.
+11. Gapless remains deferred. Do not add remote-control restrictions, alter Bluetooth/DLNA/SonixLink behavior, modify the audio-input recorder, or expand into unrelated playback cleanup.
+
+## Source-derived problem statement
+
+- `device_state_sync_crossfade()` suppresses staging while CRA is active, and CRA start/track transitions invalidate the staged path.
+- `audio_clear_crossfade_next()` currently clears only the staged path; it does not clear `xfade_handoff_pending`.
+- `xfade_commit_handoff()` sets the pending handoff under `audio_mutex`, while `device_state_take_crossfade_handoff()` consumes it and commits queue/metadata/persistence changes without checking CRA ownership.
+- The mixer can have an incoming crossfade open before its final handoff commit. Clearing the staged path alone is not sufficient to prevent that in-flight path from committing.
+- The player consumes handoffs from both a posted GUI callback and its regular progress poll. A callback may therefore run after CRA start even if it was posted before CRA start.
+
+This is a bounded follow-up to the accepted crossfade/transport audit, not a repeat of that audit.
+
+## Proposed implementation approach
+
+- Add a dedicated CRA crossfade-exclusion control in the audio engine, protected by the same synchronization used for staged paths and handoff commits. It is an internal ownership guard, not an audio preference or user setting.
+- Enabling it must atomically reject future staging and clear both staged and pending handoff state.
+- Check the guard when taking a staged path, while an incoming crossfade is open/progressing, and again at the final handoff commit under the same lock. An in-flight incoming transition must be abandoned safely rather than committed.
+- Make CRA start enable the guard before activating/starting the CRA playback session; if session start fails, roll the guard back.
+- Keep the guard set across all CRA states. Release it only after every terminal cleanup/restoration path has completed.
+- Retain a defensive CRA ownership check at the device-state handoff consumer so a stale or unexpectedly surviving callback cannot commit ordinary queue changes during CRA.
+- Establish and document the lock/order and audio-thread synchronization protocol. Do not assume that clearing the staged path or taking `audio_mutex` once is sufficient to cancel work already in progress.
+
+If source inspection shows that a correct audio-thread barrier or deterministic test requires files outside the authorised list below, stop and return to Plan rather than broadening scope.
 
 ## Authorised files
 
+- `sonix-player/src/system/audio/audio.c`
+- `sonix-player/src/system/audio/audio.h`
 - `sonix-player/src/system/playback/device_state.c`
 - `sonix-player/src/system/playback/device_state.h`
-- `sonix-player/src/system/playback/cra_session.c`
-- `sonix-player/src/system/playback/cra_session.h`
-- `sonix-player/src/gui/nowplaying/player.c`
-- `sonix-player/tests/test_cra_session.c`
+- `sonix-player/tests/test_cra_crossfade.c` (new focused host test)
+- `sonix-player/tests/Makefile`
+- `.github/workflows/cra-host-tests.yml` (include relevant audio paths in workflow filters and run the focused test through `make cra`)
 
-Additional files require returning to Plan.
-
-## Implementation requirements
-
-- Provide one navigation-abort entry point that captures side before common abort cleanup.
-- Route device-state Next/Previous and player Next/Previous input paths through it before seek, audiobook skip, or queue handling.
-- Add a CRA-session start operation that can explicitly start at Side A or the first allocated Side B track while retaining normal EOF and completion behavior.
-- Keep non-CRA Next, Previous, Previous-to-seek, and seek behavior unchanged.
-- Preserve playback-context restoration, saved preferences and global runtime audio settings.
-- Leave the audio-input recorder untouched.
-
-## Exclusions
-
-- Crossfade pending-handoff race fix (separate M1 task).
-- Gapless changes.
-- Bluetooth, DLNA and SonixLink restrictions.
-- CRA launch/source-selection/preparation UI, Fast Scan or allocation changes.
-- Repeating the accepted playback-context or crossfade/transport audits.
+No other files are authorised without returning to Plan.
 
 ## Done check
 
-1. Next during active Side A aborts without queue advance.
-2. Previous during active Side A aborts without queue advance or seek, including when playback position exceeds three seconds.
-2a. A physical Next/Previous held into the seek/scrub path aborts CRA on its first seek step and suppresses subsequent repeat steps until release; release must not seek the restored ordinary track.
-3. Equivalent behavior during Side B.
-4. A command during `WAITING_FOR_FLIP` preserves Side A.
-5. Active side is captured before session cleanup.
-6. Restart intent survives cleanup and is consumed only by the next successful explicit CRA start.
-7. Side A restart begins at its first allocated track; Side B restart begins at index `side_a_count`.
-8. No automatic CRA restart or side transition occurs.
-9. Ordinary playback-context restoration remains intact.
-10. Non-CRA navigation and Previous-to-seek behavior remain unchanged.
-11. Focused session tests cover Side A and Side B starts, natural completion, abort and reuse.
-12. No saved preferences or global runtime audio setting changes.
+1. CRA exclusion is active before the first CRA-managed track starts.
+2. A staged crossfade is cleared when exclusion begins and cannot be restaged while CRA is active.
+3. A pending handoff that exists before CRA start is discarded; a queued/delayed handoff callback cannot mutate the ordinary queue, current metadata, or queue persistence after CRA owns playback.
+4. An in-flight incoming crossfade that has not committed when exclusion begins is abandoned and cannot later publish a handoff.
+5. The exclusion remains active through Side A, `WAITING_FOR_FLIP`, Continue and Side B.
+6. Normal completion, abort, Stop, storage removal and failed start all release the exclusion after cleanup; no exit path leaves ordinary crossfade permanently disabled.
+7. Ordinary non-CRA crossfade still stages, mixes, commits and advances the queue as before.
+8. No saved fade preference, fade mode/duration, or global runtime audio setting is changed.
+9. A deterministic focused host test covers pre-existing staged state, pending handoff, the in-flight-before-commit interleaving, delayed consumption, CRA lifecycle release and ordinary-mode behavior. If the test cannot exercise the relevant interleaving without a broad audio-engine refactor, stop and return to Plan.
+10. `make cra` and the CRA host-test workflow pass.
+11. The WASM firmware build/loader workflow passes for the changed source. Report whether emulator tooling itself ran; do not equate loader boot with playback-behavior validation.
+12. No physical-device validation is claimed unless actually performed.
 
-## Verification
+## Verification and reporting
 
-- Run `make cra` in `sonix-player/tests` (or the repository CRA host-test workflow).
-- Verify the physical long-hold route through `device_state_scrub_by()` and `device_state_scrub_commit()` by source review and the full firmware/host build; do not claim a physical-button test unless performed.
-- Report exact files and checks actually run.
-- Do not claim target firmware, emulator or physical-device validation unless performed.
+Report exact files changed, the synchronization/lock protocol, tests actually run, workflow run links and their limitations. Do not change V1 scope, user preferences, global runtime audio settings, gapless behavior, or unsupported remote-control paths.
 
-## Completion
+## Approval gate
 
-**Checkpoint: ACCEPT — 2026-12-04**
-
-Independent review accepted the implementation against the approved behavior and done check.
-
-- Initial implementation: `a850e9347f1a144caf3c2e7942a66746ad5a2a63`.
-- Held-button scrub-path fix: `1ec1247a19feedeed3c7221a858336d0d888ffa5`.
-- Reviewed the side capture before common abort cleanup, retained restart intent, successful explicit-start consumption, Side A/Side B start indices, navigation guards, and scrub suppression through release.
-- CRA host-test workflow #47452136635: passed.
-- WASM/Web Emulator workflow #47452136766: passed, including Emscripten compile, streaming-navigation/browser-network checks, bundle packaging and Chrome loader boot test.
-- Emulator tooling step: skipped. No physical TempoTec V1 button/playback test or target-device validation was performed.
-- Non-CRA behavior and unchanged global/saved audio settings were reviewed in the authorised source scope; this does not substitute for physical-device regression testing.
-
-The task is closed. No successor implementation task is authorised; create one only through a fresh Plan session.
+This task is proposed only. Planning does not authorise implementation. Wait for explicit project-owner approval before entering Work.
