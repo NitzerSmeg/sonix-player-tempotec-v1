@@ -4,7 +4,7 @@
 
 - **Repository:** NitzerSmeg/sonix-player-tempotec-v1
 - **Branch:** `cra-integration`
-- **Baseline inspected:** `e9a8c5bf49cf67bb783478973fe5d7d90d1a9f7e`
+- **Baseline inspected:** `660776bf5f5d776e2e7f418cc9e03abf9b58d6c9`
 - **Last updated:** 2026-12-04
 
 ## Verified implementation map at baseline
@@ -94,6 +94,7 @@ GitHub Actions run [47294849054](https://github.com/NitzerSmeg/sonix-player-temp
 4. **Next/Previous.** `device_state_next()` and `device_state_prev()` call `device_state_cra_abort()` whenever CRA is active, then perform ordinary queue navigation. They do not reject commands during `WAITING_FOR_FLIP`. The player Previous handler also seeks to zero rather than calling `device_state_prev()` when the reported position is greater than three seconds. `device_state_seek()` has no CRA wait guard; when audio is stopped it reloads the current metadata file before seeking. At flip wait this can restart the last Side A track. These are confirmed source-level bypasses of the intended indefinite wait, not merely hidden-button concerns.
 
 5. **Now Playing touch paths.** `update_cra_controls()` hides the visible Previous/Next buttons while CRA is active and hides ordinary Play/Pause while waiting, but it is a presentation rule rather than a transport guard. Album Art Max's double-tap sleeve gesture still calls `player_screen_prev()`/`player_screen_next()`; the progress slider remains wired to `device_state_seek()`. Those handlers do not establish a common CRA wait guard.
+   - **Approved follow-up:** During `WAITING_FOR_FLIP`, hide the progress/seek slider and display the dedicated Continue control in its place. Restore the slider after Side B starts. Ensure the hidden slider cannot receive touchscreen input. Do not add a global `device_state_seek()` rejection: DLNA and SonixLink also call it, and their behavior is explicitly to remain unchanged by this local UI task.
 
 6. **DLNA.** `gui/wireless/dlna.c` pumps network commands into playback. PLAY calls `device_state_play_list()` (which aborts active CRA); STOP calls `device_state_stop()` (which aborts CRA); SEEK calls the unguarded `device_state_seek()`. PAUSE/RESUME call the ordinary player Play/Pause handler. CRA start rejects playback already owned by DLNA, but that does not guard a DLNA command arriving after CRA has started.
 
