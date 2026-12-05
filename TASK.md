@@ -1,6 +1,6 @@
 # TASK.md — Exclude Crossfade and Pending Handoff During CRA
 
-**Status:** FIX — independent Checkpoint found storage-removal gate-release race  
+**Status:** Work complete — storage-removal ordering corrected; awaiting independent Checkpoint  
 **Stage:** M1 — Safe playback foundation  
 **Repository:** NitzerSmeg/sonix-player-tempotec-v1  
 **Branch:** `cra-integration`  
@@ -108,3 +108,18 @@ Report exact files changed, the synchronization/lock protocol, tests actually ru
 ## Approval gate
 
 Project-owner approval received on 2026-12-04. Work was authorised and implemented, but independent Checkpoint returned FIX. Return to Work for the bounded correction; do not start a successor task.
+
+
+## Work follow-up — storage-removal ordering correction
+
+Implementation commits:
+- `f08a1bc797473fabcbc6648e907d049c3a82a25e` — issue the audio stop before releasing the CRA crossfade gate on storage removal.
+- `ffaa37cfd2b736547857a87e4b3ceefda23d8947` — add a focused regression for stop-before-release ordering.
+
+The CRA branch of `device_state_note_storage_gone()` now calls `audio_stop()` while the CRA exclusion is still active. `audio_stop()` publishes `AUDIO_CMD_STOP` and clears staged/pending handoff state under `audio_mutex`; only after it returns is the exclusion released. Thus an already-open incoming crossfade either sees the gate before the stop or sees the STOP command at its final commit boundary after release. The external storage-removal caller may still issue its existing stop; that duplicate stop is idempotent and preserves the existing caller contract.
+
+The focused host test mirrors the production ordering, verifies the stop command is established before gate release, and verifies an in-flight handoff cannot commit afterwards. The test stubs the unrelated Subsonic cancellation hook needed when linking the production `audio_stop()` function.
+
+**Files changed in this follow-up:** `sonix-player/src/system/playback/device_state.c`; `sonix-player/tests/test_cra_crossfade.c`. No other source or settings changed.
+
+**Verification status at handoff:** GitHub Actions runs are expected from the source/test commits and must be checked before Checkpoint. No local build, physical-device test or playback test is claimed. The earlier successful runs listed above predate this correction.
