@@ -100,6 +100,7 @@ Do not implement Deep Verification in V1. Do not describe Fast Scan as guarantee
 - Wait indefinitely. Do not use a countdown or timer.
 - Only the dedicated Continue command may start Side B.
 - Normal Play/Pause must not bypass the flip prompt.
+- While the session is in `WAITING_FOR_FLIP`, hide the ordinary progress/seek indicator and show the dedicated Continue control in its place; the progress indicator returns when Side B playback begins. The hidden slider must not remain touch-accessible.
 - Continue starts at the first Side B track, exactly once; it must not restart Side A or skip the first Side B track.
 - Play Side B in allocated order and finish after its final track.
 
@@ -150,6 +151,7 @@ V1 is not complete until all of the following are demonstrated:
 8. The user can inspect scan results and both side allocations before starting.
 9. Side A plays in order and stops at its allocated boundary, including when the normal player has gapless/crossfade configured.
 10. The flip prompt remains until the dedicated Continue action is pressed.
+16. During `WAITING_FOR_FLIP`, the progress/seek indicator is hidden and not touch-accessible while dedicated Continue is visible; the indicator returns after Side B starts.
 11. Continue starts the first Side B track exactly once.
 12. Side B plays in order and the session completes normally.
 13. Abort and normal completion restore the user's original queue/context and temporary audio settings as supported by the agreed restoration design.
