@@ -2198,7 +2198,6 @@ CRA_FLIP_WAIT_SEEK_OBJ = $(BUILD)/ui/tests/test_cra_flip_wait_seek.o $(UI_LVGL_O
 
 .PHONY: cra-flip-wait-seek-ui
 ui: cra-flip-wait-seek-ui
-cra: cra-flip-wait-seek-ui
 cra-flip-wait-seek-ui: $(BUILD)/test_cra_flip_wait_seek
 	$(BUILD)/test_cra_flip_wait_seek
 
