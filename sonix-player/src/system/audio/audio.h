@@ -141,6 +141,10 @@ int audio_fade_seconds(void);
 // Staging & handoff for overlapping automatic crossfade transitions.
 // `audio_stage_crossfade_next` is called from the UI thread once the upcoming
 // track path and its ReplayGain Q15 multiplier are known; NULL or "" clears it.
+// CRA playback owns the output while this gate is set. Enabling atomically
+// rejects staging and discards staged/pending handoff state without changing
+// the user's fade preference or mode.
+void audio_set_cra_crossfade_excluded(bool excluded);
 void audio_stage_crossfade_next(const char *filepath, int replaygain_q15);
 void audio_clear_crossfade_next(void);
 bool audio_take_crossfade_handoff(char *out_path, size_t out_size);
