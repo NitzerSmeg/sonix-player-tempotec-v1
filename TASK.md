@@ -1,6 +1,6 @@
 # TASK.md — Exclude Crossfade and Pending Handoff During CRA
 
-**Status:** Proposed — Plan complete; awaiting project-owner approval  
+**Status:** Implemented — verification complete; awaiting independent Checkpoint  
 **Stage:** M1 — Safe playback foundation  
 **Repository:** NitzerSmeg/sonix-player-tempotec-v1  
 **Branch:** `cra-integration`  
@@ -75,10 +75,24 @@ No other files are authorised without returning to Plan.
 11. The WASM firmware build/loader workflow passes for the changed source. Report whether emulator tooling itself ran; do not equate loader boot with playback-behavior validation.
 12. No physical-device validation is claimed unless actually performed.
 
+## Work result
+
+Implementation tip: `d9458596f2af96ab122295fa3028d80ffcaef29a`.
+
+- Added a CRA-only audio-engine exclusion guarded by `audio_mutex`. Enabling it atomically sets the gate and clears both the staged path and pending handoff; staging and handoff consumption reject while gated.
+- The audio thread checks exclusion before staging is consumed, on each mix step, immediately after opening an incoming decoder, and again under `audio_mutex` at the final handoff commit. A rejected in-flight transition is closed without publishing a handoff.
+- CRA start enables exclusion before session activation and rolls it back on failed start. The gate remains set through Side A, flip wait and Side B; normal completion, abort, Stop and storage removal release it after their cleanup/restoration paths.
+- The GUI handoff consumer defensively discards stale handoffs while CRA owns playback.
+- No fade-setting API, saved preference, fade mode/duration, gapless behavior, remote-control path or recorder code was changed.
+
 ## Verification and reporting
 
 Report exact files changed, the synchronization/lock protocol, tests actually run, workflow run links and their limitations. Do not change V1 scope, user preferences, global runtime audio settings, gapless behavior, or unsupported remote-control paths.
 
+- CRA host tests: [run #47459092468](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47459092468) passed allocation, session and focused crossfade-exclusion tests, plus shipped-language translation checks.
+- WASM/Web Emulator: [run #47459092305](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47459092305) passed Emscripten compilation, browser/network checks, bundle packaging and Chrome firmware-loader boot. Emulator tooling was skipped; loader boot is not playback-behavior validation.
+- No physical TempoTec V1 validation or audio playback test was performed.
+
 ## Approval gate
 
-This task is proposed only. Planning does not authorise implementation. Wait for explicit project-owner approval before entering Work.
+Project-owner approval received on 2026-12-04. Work was authorised and is complete. This task is awaiting independent Checkpoint; the implementation worker does not self-accept.
