@@ -8,9 +8,9 @@
 
 ## Current position
 
-- **Most recently implemented:** CRA-local crossfade exclusion and pending-handoff race prevention, with the storage-removal ordering correction at `f08a1bc797473fabcbc6648e907d049c3a82a25e` and regression test at `ffaa37cfd2b736547857a87e4b3ceefda23d8947`. Work is complete; independent Checkpoint is pending. No acceptance is claimed.
-- **Active TASK.md:** Work complete — storage-removal ordering corrected; awaiting independent Checkpoint.
-- **Latest implementation verification:** [CRA host-test workflow #47461154956](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461154956) passed allocation, session and focused crossfade-exclusion tests plus shipped-language translation checks. [WASM/Web Emulator workflow #47460860098](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47460860098) passed Emscripten compilation, browser/network checks, bundle packaging and Chrome firmware-loader boot for the final production-source change; subsequent change was test-only. Emulator tooling was skipped. No physical TempoTec V1 button/playback test or target-device validation was performed.
+- **Most recently accepted:** CRA-local crossfade exclusion and pending-handoff race prevention, including the storage-removal ordering correction at `f08a1bc797473fabcbc6648e907d049c3a82a25e` and regression test at `c2dd953b6cd30884f92959ec5dc7ed039a98107c`. Independent Checkpoint ACCEPT recorded 2026-12-04.
+- **TASK.md:** Accepted — Exclude Crossfade and Pending Handoff During CRA. No active implementation task remains.
+- **Latest implementation verification:** [CRA host-test workflow #47461154956](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461154956) passed allocation, session and focused crossfade-exclusion tests plus shipped-language translation checks. [WASM/Web Emulator workflow #47461155090](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461155090) passed Emscripten compilation, browser/network checks, bundle packaging and Chrome firmware-loader boot for the final production-source change; subsequent change was test-only. Emulator tooling was skipped. No physical TempoTec V1 button/playback test or target-device validation was performed.
 
 ## Current task
 
@@ -20,17 +20,16 @@ The gate is enabled before CRA session activation and remains active through Sid
 
 ## Next action
 
-Work is complete and verification is recorded in TASK.md. Hand off for independent Checkpoint; do not self-accept or start a successor task.
+Independent Checkpoint ACCEPT completed 2026-12-04. The source review confirmed the storage-removal path publishes `AUDIO_CMD_STOP` through `audio_stop()` under `audio_mutex` before releasing the CRA gate; final handoff commit rejects STOP. Verification is recorded in TASK.md and PROJECT_CHECKLIST.md. No active task remains; start a fresh Plan.
 
 ## Near-term sequence
 
-1. Verify the storage-removal correction in CI and run independent Checkpoint.
-2. After ACCEPT, start a fresh Plan for the next bounded M1 task.
-3. Keep gapless deferred; schedule target firmware and physical TempoTec V1 validation in the appropriate verification milestone.
+1. Start a fresh Plan for the next bounded M1 task.
+2. Keep gapless deferred; schedule target firmware and physical TempoTec V1 validation in the appropriate verification milestone.
 
 ## Known unknowns / risks
 
-- The storage-removal ordering correction passed host CI; the WASM workflow built the final production-source change. See TASK.md for evidence and limitations. The pending-handoff race was source-derived and has not been reproduced on physical hardware; host tests exercise the production final-commit boundary.
+- The storage-removal ordering correction and its regression passed host CI; the WASM workflow built the final commit. See TASK.md for evidence and limitations. The pending-handoff race was source-derived and has not been reproduced on physical hardware; host tests exercise the production final-commit boundary.
 - Emulator tooling was skipped in the successful WASM workflow; Chrome loader boot is not playback-behavior validation.
 - Physical TempoTec V1 button behavior, audio playback and target-device validation remain outstanding.
 - Bluetooth, DLNA and SonixLink are not supported CRA control paths in V1; their behavior during CRA is not guaranteed.
