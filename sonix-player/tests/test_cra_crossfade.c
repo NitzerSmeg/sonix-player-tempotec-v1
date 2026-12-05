@@ -120,7 +120,7 @@ static void test_storage_removal_stops_before_releasing_gate(void) {
 	assert(!xfade_commit_handoff(&incoming));
 	assert(!incoming.open);
 	assert(!xfade_handoff_pending);
-	assert(xfade_handoff_path[0] == '\\0');
+	assert(xfade_handoff_path[0] == '\0');
 }
 
 static void test_release_restores_ordinary_crossfade(void) {
