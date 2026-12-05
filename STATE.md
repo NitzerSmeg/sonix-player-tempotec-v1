@@ -2,30 +2,25 @@
 
 - **Last updated:** 2026-12-04
 - **Repository / branch:** NitzerSmeg/sonix-player-tempotec-v1 / `cra-integration`
-- **Planning baseline:** `201c3aed2435b4556d6c195363be23339cedd9d6`
+- **Planning baseline:** `660776bf5f5d776e2e7f418cc9e03abf9b58d6c9`
 - **Current milestone:** M1 — Safe playback foundation
 - **Milestone status:** In progress
 
 ## Current position
 
 - **Most recently accepted:** CRA-local crossfade exclusion and pending-handoff race prevention, including the storage-removal ordering correction at `f08a1bc797473fabcbc6648e907d049c3a82a25e` and regression test at `c2dd953b6cd30884f92959ec5dc7ed039a98107c`. Independent Checkpoint ACCEPT recorded 2026-12-04.
-- **TASK.md:** Accepted — Exclude Crossfade and Pending Handoff During CRA. No active implementation task remains.
+- **TASK.md:** Approved active task — Hide Progress Seek Control During CRA Flip Wait.
 - **Latest implementation verification:** [CRA host-test workflow #47461154956](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461154956) passed allocation, session and focused crossfade-exclusion tests plus shipped-language translation checks. [WASM/Web Emulator workflow #47461155090](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461155090) passed Emscripten compilation, browser/network checks, bundle packaging and Chrome firmware-loader boot for the final production-source change; subsequent change was test-only. Emulator tooling was skipped. No physical TempoTec V1 button/playback test or target-device validation was performed.
 
 ## Current task
 
-Prevent CRA-owned playback from using crossfade and prevent already-pending or in-flight crossfade handoffs from mutating the ordinary queue after CRA takes ownership. The implementation uses an internal CRA-scoped audio-engine gate synchronized by `audio_mutex`, without changing saved preferences or global runtime audio settings.
+Hide the ordinary progress/seek indicator and display the dedicated Continue control in its place during CRA `WAITING_FOR_FLIP`. The hidden slider must not remain touch-accessible. Restore the progress indicator when Side B begins.
 
-The gate is enabled before CRA session activation and remains active through Side A, flip wait and Side B. The storage-removal path now calls `audio_stop()` while the gate remains active, then releases the gate only after `AUDIO_CMD_STOP` is published under `audio_mutex`. A focused host regression models this stop-before-release ordering and rejects a late in-flight commit. Final CRA host tests and the WASM build/loader workflow passed; emulator tooling was skipped.
+The approved task is limited to the Now Playing UI and a narrowly scoped local safeguard if needed. Do not add a global `device_state_seek()` restriction or alter Bluetooth, DLNA or SonixLink behavior. See TASK.md for authorised files and the done check.
 
 ## Next action
 
-Independent Checkpoint ACCEPT completed 2026-12-04. The source review confirmed the storage-removal path publishes `AUDIO_CMD_STOP` through `audio_stop()` under `audio_mutex` before releasing the CRA gate; final handoff commit rejects STOP. Verification is recorded in TASK.md and PROJECT_CHECKLIST.md. No active task remains; start a fresh Plan.
-
-## Near-term sequence
-
-1. Start a fresh Plan for the next bounded M1 task.
-2. Keep gapless deferred; schedule target firmware and physical TempoTec V1 validation in the appropriate verification milestone.
+Implement the approved flip-wait progress-control visibility change, add focused regression coverage, and run the scoped CRA verification. Work must be independently checkpointed; no self-acceptance.
 
 ## Known unknowns / risks
 
