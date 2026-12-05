@@ -653,6 +653,10 @@ static void update_cra_controls(void) {
 	if (next_btn_obj) lv_obj_set_hidden(next_btn_obj, hide_skips);
 	lv_obj_set_hidden(play_btn, waiting);
 	lv_obj_set_hidden(cra_continue_btn, !waiting || live_mode);
+	// A hidden LVGL object is excluded from pointer hit-testing as well as
+	// drawing. Keep the seek target out of the input path until Continue starts
+	// Side B; the next state refresh makes the ordinary slider available again.
+	if (progress_slider) lv_obj_set_hidden(progress_slider, waiting);
 }
 
 // Switches the transport between a track and a live stream. Cheap and
