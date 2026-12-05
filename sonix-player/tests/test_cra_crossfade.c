@@ -1,6 +1,9 @@
 // Host regression tests for CRA's audio-engine crossfade exclusion.
 // Include the production translation unit so the test can exercise the real
 // static final-commit boundary without constructing an ALSA playback device.
+// The power manager header is only an unrelated LVGL dependency of audio.c;
+// this harness does not compile or exercise the UI/device power subsystem.
+#define POWER_H
 #include "../src/system/audio/audio.c"
 
 #include <assert.h>
