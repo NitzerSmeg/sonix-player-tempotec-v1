@@ -1,0 +1,81 @@
+// Host regression tests for CRA's audio-engine crossfade exclusion.
+// Include the production translation unit so the test can exercise the real
+// static final-commit boundary without constructing an ALSA playback device.
+#include "../src/system/audio/audio.c"
+
+#include <assert.h>
+#include <stdio.h>
+
+static void test_enable_atomically_discards_staged_and_pending(void) {
+	pthread_mutex_lock(&audio_mutex);
+	snprintf(staged_xfade_path, sizeof(staged_xfade_path), "%s", "/music/old-next.flac");
+	staged_xfade_rg_q15 = 24000;
+	snprintf(xfade_handoff_path, sizeof(xfade_handoff_path), "%s", "/music/old-handoff.flac");
+	xfade_handoff_pending = true;
+	pthread_mutex_unlock(&audio_mutex);
+
+	audio_set_cra_crossfade_excluded(true);
+	assert(cra_crossfade_excluded);
+	assert(staged_xfade_path[0] == '\0');
+	assert(staged_xfade_rg_q15 == 32768);
+	assert(!xfade_handoff_pending);
+	assert(xfade_handoff_path[0] == '\0');
+
+	audio_stage_crossfade_next("/music/must-ignore.flac", 30000);
+	assert(staged_xfade_path[0] == '\0');
+}
+
+static void test_inflight_commit_is_rejected_after_gate(void) {
+	xfade_incoming_t incoming = {0};
+	incoming.open = true;
+	incoming.frames_consumed = 128;
+	snprintf(incoming.path, sizeof(incoming.path), "%s", "/music/in-flight.flac");
+
+	// Model the race: the audio thread has already opened/read the incoming
+	// decoder, then the UI enables CRA before the final commit boundary.
+	audio_set_cra_crossfade_excluded(true);
+	assert(!xfade_commit_handoff(&incoming));
+	assert(!incoming.open);
+	assert(!xfade_handoff_pending);
+	assert(current_filepath[0] == '\0');
+}
+
+static void test_delayed_handoff_is_discarded_while_excluded(void) {
+	pthread_mutex_lock(&audio_mutex);
+	snprintf(xfade_handoff_path, sizeof(xfade_handoff_path), "%s", "/music/stale.flac");
+	xfade_handoff_pending = true;
+	pthread_mutex_unlock(&audio_mutex);
+
+	char path[512] = {0};
+	assert(!audio_take_crossfade_handoff(path, sizeof(path)));
+	assert(path[0] == '\0');
+	assert(!xfade_handoff_pending);
+	assert(xfade_handoff_path[0] == '\0');
+}
+
+static void test_release_restores_ordinary_crossfade(void) {
+	audio_set_cra_crossfade_excluded(false);
+	assert(!cra_crossfade_excluded);
+	audio_stage_crossfade_next("/music/ordinary-next.flac", 28000);
+	assert(strcmp(staged_xfade_path, "/music/ordinary-next.flac") == 0);
+
+	xfade_incoming_t incoming = {0};
+	incoming.open = true;
+	incoming.frames_consumed = 64;
+	snprintf(incoming.path, sizeof(incoming.path), "%s", "/music/ordinary-next.flac");
+	assert(xfade_commit_handoff(&incoming));
+	assert(xfade_handoff_pending);
+	char path[512] = {0};
+	assert(audio_take_crossfade_handoff(path, sizeof(path)));
+	assert(strcmp(path, "/music/ordinary-next.flac") == 0);
+	xfade_close(&xfade_carry);
+}
+
+int main(void) {
+	test_enable_atomically_discards_staged_and_pending();
+	test_inflight_commit_is_rejected_after_gate();
+	test_delayed_handoff_is_discarded_while_excluded();
+	test_release_restores_ordinary_crossfade();
+	puts("CRA crossfade exclusion tests passed");
+	return 0;
+}
