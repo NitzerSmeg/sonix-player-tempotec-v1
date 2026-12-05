@@ -14,10 +14,6 @@ on:
       - 'sonix-player/src/system/audio/audio.h'
       - 'sonix-player/tests/test_cra*.c'
       - 'sonix-player/tests/Makefile'
-      - 'sonix-player/src/system/playback/device_state.c'
-      - 'sonix-player/src/system/playback/device_state.h'
-      - 'sonix-player/src/system/audio/audio.c'
-      - 'sonix-player/src/system/audio/audio.h'
       - 'sonix-player/src/gui/nowplaying/player.c'
       - 'sonix-packer/assets/V1/usr/resource/sonix/language/*.ini'
   pull_request:
@@ -25,8 +21,14 @@ on:
       - '.github/workflows/cra-host-tests.yml'
       - 'sonix-player/src/system/playback/cra*.c'
       - 'sonix-player/src/system/playback/cra*.h'
+      - 'sonix-player/src/system/playback/device_state.c'
+      - 'sonix-player/src/system/playback/device_state.h'
+      - 'sonix-player/src/system/audio/audio.c'
+      - 'sonix-player/src/system/audio/audio.h'
       - 'sonix-player/tests/test_cra*.c'
       - 'sonix-player/tests/Makefile'
+      - 'sonix-player/src/gui/nowplaying/player.c'
+      - 'sonix-packer/assets/V1/usr/resource/sonix/language/*.ini'
 
 permissions:
   contents: read
