@@ -13,6 +13,7 @@
 // xfade_close() is exercised with an unopened decoder in this test. The
 // production decoder is intentionally not linked into this focused harness.
 void decoder_close(decoder_t *dec) { (void)dec; }
+void subsonicstream_cancel(void) {}
 
 static void test_enable_atomically_discards_staged_and_pending(void) {
 	pthread_mutex_lock(&audio_mutex);
@@ -99,6 +100,29 @@ static void test_cra_session_keeps_gate_through_flip_and_releases_on_exit(void) 
 	assert(!cra_crossfade_excluded);
 }
 
+
+static void test_storage_removal_stops_before_releasing_gate(void) {
+	xfade_incoming_t incoming = {0};
+	incoming.open = true;
+	incoming.frames_consumed = 96;
+	snprintf(incoming.path, sizeof(incoming.path), "%s", "/music/storage-gone-next.flac");
+
+	// Mirror the production CRA storage-removal ordering: the exclusion stays
+	// active until audio_stop() has published AUDIO_CMD_STOP under audio_mutex.
+	audio_set_cra_crossfade_excluded(true);
+	assert(cra_crossfade_excluded);
+	audio_stop();
+	assert(audio_command == AUDIO_CMD_STOP);
+	audio_set_cra_crossfade_excluded(false);
+
+	// Even after the gate is released, the in-flight commit cannot cross the
+	// established STOP command boundary or publish an ordinary handoff.
+	assert(!xfade_commit_handoff(&incoming));
+	assert(!incoming.open);
+	assert(!xfade_handoff_pending);
+	assert(xfade_handoff_path[0] == '\\0');
+}
+
 static void test_release_restores_ordinary_crossfade(void) {
 	audio_set_cra_crossfade_excluded(false);
 	assert(!cra_crossfade_excluded);
@@ -123,6 +147,7 @@ int main(void) {
 	test_delayed_handoff_is_discarded_while_excluded();
 	test_mixer_respects_gate_without_changing_fade_preferences();
 	test_cra_session_keeps_gate_through_flip_and_releases_on_exit();
+	test_storage_removal_stops_before_releasing_gate();
 	test_release_restores_ordinary_crossfade();
 	puts("CRA crossfade exclusion tests passed");
 	return 0;
