@@ -6,6 +6,10 @@
 #include <assert.h>
 #include <stdio.h>
 
+// xfade_close() is exercised with an unopened decoder in this test. The
+// production decoder is intentionally not linked into this focused harness.
+void decoder_close(decoder_t *dec) { (void)dec; }
+
 static void test_enable_atomically_discards_staged_and_pending(void) {
 	pthread_mutex_lock(&audio_mutex);
 	snprintf(staged_xfade_path, sizeof(staged_xfade_path), "%s", "/music/old-next.flac");
