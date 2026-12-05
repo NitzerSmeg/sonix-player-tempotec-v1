@@ -5,6 +5,7 @@
 // this harness does not compile or exercise the UI/device power subsystem.
 #define POWER_H
 #include "../src/system/audio/audio.c"
+#include "../src/system/playback/cra_session.c"
 
 #include <assert.h>
 #include <stdio.h>
@@ -60,6 +61,44 @@ static void test_delayed_handoff_is_discarded_while_excluded(void) {
 	assert(xfade_handoff_path[0] == '\0');
 }
 
+static void test_mixer_respects_gate_without_changing_fade_preferences(void) {
+	fade_enabled = true;
+	fade_mode = AUDIO_FADE_CROSSFADE;
+	fade_secs = 4;
+	audio_set_cra_crossfade_excluded(true);
+	assert(!xfade_should_allow(120.0, false, 1.0));
+	audio_set_cra_crossfade_excluded(false);
+	assert(xfade_should_allow(120.0, false, 1.0));
+	assert(fade_enabled);
+	assert(fade_mode == AUDIO_FADE_CROSSFADE);
+	assert(fade_secs == 4);
+}
+
+static void test_cra_session_keeps_gate_through_flip_and_releases_on_exit(void) {
+	const char *paths[] = {"/music/a.flac", "/music/b.flac", "/music/c.flac"};
+	char path[CRA_SESSION_PATH_MAX];
+	cra_session_t session = {0};
+	assert(cra_session_start(&session, paths, 3, 1, path, sizeof(path)) == CRA_SESSION_START_TRACK);
+	audio_set_cra_crossfade_excluded(true);
+	assert(cra_session_track_finished(&session, path, sizeof(path)) == CRA_SESSION_WAIT_FOR_FLIP);
+	assert(cra_session_state(&session) == CRA_SESSION_WAITING_FOR_FLIP);
+	assert(cra_crossfade_excluded);
+	assert(cra_session_continue(&session, path, sizeof(path)) == CRA_SESSION_SIDE_B_STARTED);
+	assert(cra_crossfade_excluded);
+	assert(cra_session_track_finished(&session, path, sizeof(path)) == CRA_SESSION_START_TRACK);
+	assert(cra_crossfade_excluded);
+	assert(cra_session_track_finished(&session, path, sizeof(path)) == CRA_SESSION_FINISHED);
+	cra_session_destroy(&session);
+	audio_set_cra_crossfade_excluded(false);
+	assert(!cra_crossfade_excluded);
+
+	assert(cra_session_start(&session, paths, 3, 1, path, sizeof(path)) == CRA_SESSION_START_TRACK);
+	audio_set_cra_crossfade_excluded(true);
+	cra_session_abort(&session);
+	audio_set_cra_crossfade_excluded(false);
+	assert(!cra_crossfade_excluded);
+}
+
 static void test_release_restores_ordinary_crossfade(void) {
 	audio_set_cra_crossfade_excluded(false);
 	assert(!cra_crossfade_excluded);
@@ -82,6 +121,8 @@ int main(void) {
 	test_enable_atomically_discards_staged_and_pending();
 	test_inflight_commit_is_rejected_after_gate();
 	test_delayed_handoff_is_discarded_while_excluded();
+	test_mixer_respects_gate_without_changing_fade_preferences();
+	test_cra_session_keeps_gate_through_flip_and_releases_on_exit();
 	test_release_restores_ordinary_crossfade();
 	puts("CRA crossfade exclusion tests passed");
 	return 0;
