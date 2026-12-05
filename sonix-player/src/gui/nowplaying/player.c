@@ -7206,6 +7206,16 @@ static void repeat_btn_event_cb(lv_event_t *e) {
 static void progress_slider_event_cb(lv_event_t *e) {
 	lv_event_code_t code = lv_event_get_code(e);
 
+	// Hiding the slider removes it from new pointer hit-tests. Also reject a
+	// release already in flight if the Side A boundary was reached mid-scrub.
+	if (device_state_cra_state() == CRA_SESSION_WAITING_FOR_FLIP) {
+		if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+			if (progress_slider_timer) lv_timer_resume(progress_slider_timer);
+			aam_scrub_touch = false;
+		}
+		return;
+	}
+
 	if (code == LV_EVENT_PRESSED) {
 		lv_timer_pause(progress_slider_timer); // the poll must not fight the finger
 		if (smooth_timer) {
