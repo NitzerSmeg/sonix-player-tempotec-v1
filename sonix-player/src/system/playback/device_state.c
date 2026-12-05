@@ -2371,6 +2371,7 @@ audio_status_t device_state_toggle_play_pause(void) {
 // outside: the bar runs to where it is wanted and the music starts there.
 // ---------------------------------------------------------------------------
 static bool scrubbing;
+static bool scrub_suppressed_until_commit;
 static double scrub_target;
 // The track the open scrub was measured on. A hold that runs to the end of a
 // track lets the queue move on underneath it, and seconds counted on the track
@@ -2399,6 +2400,23 @@ bool device_state_scrub_active(double *position_out) {
 }
 
 void device_state_scrub_by(double delta) {
+	// A held physical Next/Previous becomes a seek after its hold threshold and
+	// reaches this path without passing through player_key_next/prev. If it
+	// arrives during CRA, consume it as the same abort command and suppress all
+	// repeat steps until the input thread commits the release.
+	pthread_mutex_lock(&scrub_lock);
+	bool suppress = scrub_suppressed_until_commit;
+	pthread_mutex_unlock(&scrub_lock);
+	if (suppress) {
+		return;
+	}
+	if (device_state_cra_abort_for_navigation()) {
+		pthread_mutex_lock(&scrub_lock);
+		scrubbing = false;
+		scrub_suppressed_until_commit = true;
+		pthread_mutex_unlock(&scrub_lock);
+		return;
+	}
 	if (subsonicstream_owns(current_metadata_file)) {
 		return;
 	}
@@ -2431,8 +2449,13 @@ void device_state_scrub_by(double delta) {
 }
 
 void device_state_scrub_commit(void) {
+	// If CRA became active while a scrub was open, the release is an abort,
+	// never a seek into the restored ordinary track.
+	bool cra_aborted = device_state_cra_abort_for_navigation();
 	pthread_mutex_lock(&scrub_lock);
-	bool was = scrubbing;
+	bool suppressed = scrub_suppressed_until_commit;
+	scrub_suppressed_until_commit = false;
+	bool was = scrubbing && !suppressed && !cra_aborted;
 	double target = scrub_target;
 	char file[sizeof(scrub_file)];
 	snprintf(file, sizeof(file), "%s", scrub_file);

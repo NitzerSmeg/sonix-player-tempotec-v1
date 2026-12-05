@@ -1,6 +1,6 @@
 # TASK.md — Preserve Cassette Side on Next/Previous Abort
 
-**Status:** Approved — Work in progress; checkpoint pending  
+**Status:** Approved — Work in progress; Checkpoint FIX being addressed  
 **Stage:** M1 — Safe playback foundation  
 **Repository:** NitzerSmeg/sonix-player-tempotec-v1  
 **Branch:** `cra-integration`  
@@ -53,6 +53,7 @@ Additional files require returning to Plan.
 
 1. Next during active Side A aborts without queue advance.
 2. Previous during active Side A aborts without queue advance or seek, including when playback position exceeds three seconds.
+2a. A physical Next/Previous held into the seek/scrub path aborts CRA on its first seek step and suppresses subsequent repeat steps until release; release must not seek the restored ordinary track.
 3. Equivalent behavior during Side B.
 4. A command during `WAITING_FOR_FLIP` preserves Side A.
 5. Active side is captured before session cleanup.
@@ -67,6 +68,7 @@ Additional files require returning to Plan.
 ## Verification
 
 - Run `make cra` in `sonix-player/tests` (or the repository CRA host-test workflow).
+- Verify the physical long-hold route through `device_state_scrub_by()` and `device_state_scrub_commit()` by source review and the full firmware/host build; do not claim a physical-button test unless performed.
 - Report exact files and checks actually run.
 - Do not claim target firmware, emulator or physical-device validation unless performed.
 
