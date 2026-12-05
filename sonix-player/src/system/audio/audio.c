@@ -3160,8 +3160,6 @@ static bool xfade_should_allow(double total_secs, bool passthrough, double speed
 	}
 	pthread_mutex_lock(&audio_mutex);
 	bool ab_on = ab_loop_armed && ab_loop_live();
-	pthread_mutex_unlock(&audio_mutex);
-	pthread_mutex_lock(&audio_mutex);
 	bool excluded = cra_crossfade_excluded;
 	pthread_mutex_unlock(&audio_mutex);
 	return !ab_on && !excluded;
@@ -3224,6 +3222,16 @@ static void xfade_step_mix(xfade_incoming_t *xf, void *out_buf, int frames,
 				staged_xfade_path[0] = '\0';
 			}
 			pthread_mutex_unlock(&audio_mutex);
+			return;
+		}
+		// Opening/reading the incoming decoder happens outside audio_mutex.
+		// Recheck immediately afterwards so a gate raised during open abandons
+		// the new decoder before it contributes another mixed block.
+		pthread_mutex_lock(&audio_mutex);
+		bool excluded_after_open = cra_crossfade_excluded;
+		pthread_mutex_unlock(&audio_mutex);
+		if (excluded_after_open) {
+			xfade_close(xf);
 			return;
 		}
 		xf->xfade_span_secs = remaining > 0.25 ? remaining : 0.25;
