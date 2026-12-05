@@ -2192,6 +2192,23 @@ $(BUILD)/test_sleeve_hold: $(SLEEVEHOLD_OBJ)
 
 -include $(SLEEVEHOLD_OBJ:.o=.d)
 
+# CRA flip-wait progress control: compile the real Now Playing CRA visibility
+# updater and drive LVGL pointer input to prove the hidden slider cannot seek.
+CRA_FLIP_WAIT_SEEK_OBJ = $(BUILD)/ui/tests/test_cra_flip_wait_seek.o $(UI_LVGL_OBJ)
+
+.PHONY: cra-flip-wait-seek-ui
+ui: cra-flip-wait-seek-ui
+cra: cra-flip-wait-seek-ui
+cra-flip-wait-seek-ui: $(BUILD)/test_cra_flip_wait_seek
+	$(BUILD)/test_cra_flip_wait_seek
+
+$(BUILD)/ui/tests/test_cra_flip_wait_seek.o: UI_CFLAGS := $(filter-out -Werror,$(UI_CFLAGS))
+
+$(BUILD)/test_cra_flip_wait_seek: $(CRA_FLIP_WAIT_SEEK_OBJ)
+	$(CC) -o $@ $^ $(LDFLAGS) $(LDLIBS)
+
+-include $(CRA_FLIP_WAIT_SEEK_OBJ:.o=.d)
+
 # Browser's recycled grid/list rows on the real LVGL layout engine.
 BROWSER_GRID_UI_OBJ = $(BUILD)/ui/tests/ui/test_browser_grid.o $(BUILD)/ui/src/gui/library/albumgrid.o \
                       $(BUILD)/ui/src/gui/shell/scrolltext.o $(UI_LVGL_OBJ)
