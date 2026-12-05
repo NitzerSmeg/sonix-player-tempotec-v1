@@ -122,4 +122,8 @@ The focused host test mirrors the production ordering, verifies the stop command
 
 **Files changed in this follow-up:** `sonix-player/src/system/playback/device_state.c`; `sonix-player/tests/test_cra_crossfade.c`. No other source or settings changed.
 
-**Verification status at handoff:** GitHub Actions runs are expected from the source/test commits and must be checked before Checkpoint. No local build, physical-device test or playback test is claimed. The earlier successful runs listed above predate this correction.
+**Verification after correction:**
+- CRA host tests [run #47461154956](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461154956) passed on final test commit `c2dd953b6cd30884f92959ec5dc7ed039a98107c`: `make cra` (allocation, session and crossfade-exclusion tests) and shipped-language translation checks.
+- WASM/Web Emulator [run #47460860098](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47460860098) passed on production-source commit `f08a1bc797473fabcbc6648e907d049c3a82a25e`. The only subsequent change before the final host-test commit was test-harness isolation; no production source changed after the WASM build. Emscripten compilation, browser checks, packaging and Chrome loader boot passed. Emulator tooling was skipped.
+- No local build, physical-device test or audio playback test is claimed.
+- Earlier host attempts exposed harness-only issues; the final host run above passed after correction.
