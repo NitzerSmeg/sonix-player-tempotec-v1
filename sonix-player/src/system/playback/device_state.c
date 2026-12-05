@@ -576,6 +576,10 @@ void device_state_note_storage_gone(void) {
 		cra_session_abort(&cra_session);
 		memset(&cra_previous_playback, 0, sizeof(cra_previous_playback));
 		device_state_invalidate_crossfade();
+		// Keep the CRA gate set until STOP is visible under audio_mutex. An
+		// incoming crossfade may already be open on the audio thread; releasing
+		// first would let its final commit race the caller's subsequent stop.
+		audio_stop();
 		audio_set_cra_crossfade_excluded(false);
 		return;
 	}
