@@ -19,6 +19,7 @@ This is the current methodology-era progress record. It records tasks accepted t
 | 2026-12-04 | Audit CRA playback-context preservation | M1 | ACCEPT | `da69727db3c69ff77a6d9a735351ab441b86507e` |
 | 2026-12-04 | Audit CRA crossfade, gapless and transport boundaries; record clarified V1 decisions | M1 | ACCEPT | `bbf5900520eeb473d839d7e4a3ea2177c92342ef` |
 | 2026-12-04 | Preserve active cassette side on Next/Previous abort, including held-button scrub path | M1 | ACCEPT | `1ec1247a19feedeed3c7221a858336d0d888ffa5` |
+| 2026-12-04 | Exclude crossfade and pending handoff during CRA, including storage-removal stop ordering | M1 | ACCEPT | `c2dd953b6cd30884f92959ec5dc7ed039a98107c` |
 
 ## Verification evidence
 
@@ -29,7 +30,6 @@ This is the current methodology-era progress record. It records tasks accepted t
 
 ## Deferred items and risks
 
-- Implement CRA-local crossfade exclusion and close the already-committed/pending handoff race; do not change persisted or global runtime audio settings.
 - Gapless is optional and deferred; it must not delay V1.
 - Bluetooth, DLNA and SonixLink are not supported CRA control paths in V1; leave their behavior unchanged unless a later approved task requires otherwise.
 - The accepted Next/Previous implementation has CI build/host-test evidence and source review, but no physical-device button test; emulator tooling was skipped.
@@ -40,3 +40,5 @@ This is the current methodology-era progress record. It records tasks accepted t
 | Date / milestone or accepted-task count | Findings | Approved follow-up |
 |---|---|---|
 | 2026-12-04 / M1 | Next/Previous abort now preserves the active cassette side and restarts at that side's first allocated track after manual re-setup; held physical-button scrub path is guarded by a suppression latch until release. | Plan the separate CRA-local crossfade exclusion / pending-handoff race task; no implementation is authorised by this acceptance. |
+
+| 2026-12-04 | `c2dd953b6cd30884f92959ec5dc7ed039a98107c` | Independent implementation Checkpoint; [CRA host tests run #47461154956](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461154956); [WASM/Web Emulator run #47461155090](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461155090) | ACCEPT. Independently verified that storage removal calls production `audio_stop()` while the CRA gate is still active, then releases the gate; `audio_stop()` publishes STOP and clears pending handoff state under `audio_mutex`, and the final handoff commit rejects STOP under that same mutex. Rechecked CRA lifecycle release paths, delayed handoff defense, ordinary-mode crossfade restoration and scope. The focused host regression exercised production `audio_stop()` and the production final-commit boundary while modelling the storage-removal order. Host tests and translations passed. Final WASM build, browser/network checks, bundle packaging and Chrome loader boot passed; emulator tooling was skipped. No physical-device playback or target-device validation was performed. |
