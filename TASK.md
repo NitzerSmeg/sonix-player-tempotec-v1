@@ -1,6 +1,6 @@
 # TASK.md — Exclude Crossfade and Pending Handoff During CRA
 
-**Status:** Work complete — storage-removal ordering corrected; awaiting independent Checkpoint  
+**Status:** ACCEPTED — independent Checkpoint completed 2026-12-04  
 **Stage:** M1 — Safe playback foundation  
 **Repository:** NitzerSmeg/sonix-player-tempotec-v1  
 **Branch:** `cra-integration`  
@@ -127,3 +127,22 @@ The focused host test mirrors the production ordering, verifies the stop command
 - WASM/Web Emulator [run #47460860098](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47460860098) passed on production-source commit `f08a1bc797473fabcbc6648e907d049c3a82a25e`. The only subsequent change before the final host-test commit was test-harness isolation; no production source changed after the WASM build. Emscripten compilation, browser checks, packaging and Chrome loader boot passed. Emulator tooling was skipped.
 - No local build, physical-device test or audio playback test is claimed.
 - Earlier host attempts exposed harness-only issues; the final host run above passed after correction.
+
+
+## Independent Checkpoint — ACCEPT (2026-12-04)
+
+**Outcome:** ACCEPT. The storage-removal ordering defect identified by the prior Checkpoint is corrected.
+
+**Source review:** At the current `cra-integration` branch, `device_state_note_storage_gone()` aborts the CRA session and invalidates crossfade state, then calls `audio_stop()` while the CRA exclusion gate remains enabled, and only then releases the gate. `audio_stop()` publishes `AUDIO_CMD_STOP`, clears staged and pending handoff state, and broadcasts the audio condition while holding `audio_mutex`. The final `xfade_commit_handoff()` checks `audio_command == AUDIO_CMD_STOP` under that same mutex and closes/rejects the incoming transition. Therefore, an in-flight commit either loses to the still-active CRA gate or observes STOP after gate release. Storage-removal semantics remain intact; the caller's subsequent stop is harmlessly redundant.
+
+The review also rechecked CRA start/failure rollback, Side A / flip-wait / Continue / Side B gate lifetime, normal completion and abort restoration ordering, explicit Stop ordering, defensive handoff consumption during CRA, and ordinary crossfade behavior after gate release. The approved scope and preference invariants remain intact.
+
+**Regression and CI evidence:**
+- The focused storage-removal host test calls production `audio_stop()`, verifies STOP is published before releasing the gate, and verifies the production final-commit boundary rejects the in-flight handoff after release. It models the production call ordering; the production call site was independently source-reviewed.
+- CRA host workflow [#47461154956](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461154956) succeeded: `make cra` and shipped-language translation checks passed.
+- WASM/Web Emulator workflow [#47461155090](https://github.com/NitzerSmeg/sonix-player-tempotec-v1/actions/runs/47461155090) succeeded on the final test commit: Emscripten compilation, browser/network checks, bundle packaging and Chrome firmware-loader boot passed. Emulator tooling was skipped; loader boot is not playback-behavior validation.
+- No physical TempoTec V1 test, target-device validation or audio playback test was performed.
+
+**Scope check:** Comparing implementation baseline `d9458596f2af96ab122295fa3028d80ffcaef29a` with `cra-integration` showed 12 commits ahead, 0 behind. The follow-up diff is limited to `STATE.md`, `TASK.md`, `sonix-player/src/system/playback/device_state.c`, and `sonix-player/tests/test_cra_crossfade.c`; no unauthorised source file was changed.
+
+**Checkpoint conclusion:** The required correction and acceptance checks are satisfied. This task is accepted. No successor Plan or implementation has been started.
